@@ -82,7 +82,7 @@ jobs:
         run: npx --yes firebase-tools emulators:exec --project demo-montemar-local --only firestore,auth "npx vitest run --config vitest.rules.config.mts"
 
 # ==============================================================================
-# Preview Channel de Staging (habilitar cuando exista el proyecto montemar-staging
+# Preview Channel de Staging (habilitar cuando exista el proyecto bebop-montemar-staging
 # y el secreto FIREBASE_SERVICE_ACCOUNT_STAGING en GitHub Secrets)
 # ==============================================================================
 #  firebase-preview:
@@ -101,4 +101,4 @@ jobs:
 #        with:
 #          repoToken: ${{ secrets.GITHUB_TOKEN }}
 #          firebaseServiceAccount: ${{ secrets.FIREBASE_SERVICE_ACCOUNT_STAGING }}
-#          projectId: montemar-staging
+#          projectId: bebop-montemar-staging

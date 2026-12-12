@@ -1,9 +1,9 @@
 # 06 — Runbook Operativo y Entrega al Cliente (Handoff): Montemar_Gestion
 
 * **Cliente:** Montemar Parfums
-* **Arquitectura:** Golden Path A — Next.js Static PWA (`output: 'export'`) + Firebase Spark (Auth, Firestore, Hosting) + Cloudinary Free (`MediaStorageAdapter`)
+* **Arquitectura:** Golden Path A — Next.js Static PWA (`output: 'export'`) + Firebase (Staging en Spark \$0; Producción en Blaze con PITR + Budget Alert) + `MediaStorageAdapter` (Cloudinary Free en Staging → Cloudflare R2 en Producción)
 * **Versión objetivo:** `v1.0.0`
-* **Última actualización:** 2026-12-03
+* **Última actualización:** 2026-12-12
 
 ---
 
@@ -11,38 +11,38 @@
 
 | Entorno | Componente | Proveedor | Proyecto / Destino | Cuenta Propietaria |
 | :--- | :--- | :--- | :--- | :--- |
-| **Código** | Repositorio + CI/CD | GitHub | `https://github.com/CRestrepo1113/Montemar_Gestion` | Desarrollador / Transferible |
-| **Staging (UAT)** | Hosting + Auth + Firestore | Firebase (Spark, \$0/mes) | `montemar-staging` (`https://montemar-staging.web.app`) *(Activo — desplegado 2026-12-03)* | Desarrollador (100% aislado) |
-| **Staging (UAT)** | Multimedia CDN | Cloudinary Free | Nube `chqu7cai` · preset `montemar_staging_unsigned` → carpeta `montemar/staging` (`webp,png`, `overwrite: false`, `disallow_public_id: true`) | Desarrollador (aislado) |
-| **Producción** | Hosting + Auth + Firestore | Firebase (Spark, \$0/mes) | `montemar-prod` (`https://montemar-prod.web.app` o dominio propio) | **Montemar Parfums** (aislado) |
-| **Producción** | Multimedia CDN | Cloudinary Free | Carpeta fija `montemar/prod/` (Unsigned Upload Preset restringido) | **Montemar Parfums** (aislado) |
+| **Código** | Repositorio + CI/CD | GitHub Org (`be-bop-labs`) | `https://github.com/be-bop-labs/Montemar_Gestion` | **be-bop Labs** (`be-boplabs` / `bbp.bebop@gmail.com`) |
+| **Staging (UAT)** | Hosting + Auth + Firestore | Firebase (Spark, \$0/mes) | `bebop-montemar-staging` (`https://bebop-montemar-staging.web.app`, región `us-east1`) *(Activo — desplegado 2026-12-12)* | **be-bop Labs** (`bbp.bebop@gmail.com`, aislado 1-a-1) |
+| **Staging (UAT)** | Multimedia CDN | Cloudinary Free | Nube `chqu7cai` · preset `montemar_staging_unsigned` → carpeta `montemar/staging` (`webp,png`, `overwrite: false`, `disallow_public_id: true`) | Aislado Staging |
+| **Producción** | Hosting + Auth + Firestore | Firebase (**Blaze + PITR 7 días + Budget Alert \$5**) | `bebop-montemar-prod` (`montemar.bebop.app` o dominio propio Nivel 2) | **be-bop Labs** (`bbp.bebop@gmail.com`, Custodia Gestionada Aislada) |
+| **Producción** | Multimedia CDN | Cloudflare R2 (\$0 egreso) / Cloudinary | Bucket `bebop-montemar-media` vía `MediaStorageAdapter` | **be-bop Labs** (`bbp.bebop@gmail.com`, aislado) |
 
 > **Reglas Innegociables:**
 > * Nunca escribir contraseñas, API secrets ni tokens en este archivo ni en Git.
-> * Jamás reutilizar proyectos Firebase de otros clientes para Staging o Producción.
+> * Jamás reutilizar proyectos Firebase de otros clientes para Staging o Producción ni crear recursos de clientes en cuentas personales.
 > * `CLOUDINARY_API_SECRET` nunca se configura en el frontend ni en `.env`.
 
 ---
 
-## 2. Provisionamiento de Staging (`montemar-staging`) para UAT (Fase 6)
+## 2. Provisionamiento de Staging (`bebop-montemar-staging`) para UAT (Fase 6)
 
-> **Estado actual (2026-12-03):** Proyecto `montemar-staging` provisionado en plan Spark (`nam5`), Authentication Email/Password activo, Cloudinary `montemar_staging_unsigned` configurado, `firestore.rules` + `firestore.indexes.json` + Hosting desplegados en `https://montemar-staging.web.app`, y cabeceras HTTP + smoke test visual verificados en vivo (`0` errores de consola/CSP/red). Solo resta crear el primer usuario Admin (y opcionalmente un PDV demo) en Authentication + `users/{uid}` antes de enviar los accesos de UAT al cliente.
+> **Estado actual (2026-12-12):** Proyecto `bebop-montemar-staging` provisionado bajo `bbp.bebop@gmail.com` en plan Spark (`us-east1`), colaborador nominado IAM (`Editor`) configurado, Authentication Email/Password activo, primer usuario Admin registrado en Authentication + `users/{uid}`, `firestore.rules` + `firestore.indexes.json` + Hosting desplegados en `https://bebop-montemar-staging.web.app`, y smoke test visual verificado en vivo (`HTTP 200`, `0` errores de consola/red). Listo para entrar a `/login` → `/admin`, crear sucursales/encargados en `/admin/sucursales` y ejecutar UAT.
 
 ### 2.1 Creación de Proyecto Firebase (Plan Spark — \$0/mes)
-1. En [Firebase Console](https://console.firebase.google.com/), crear un proyecto nuevo llamado **`montemar-staging`** (sin facturación requerida).
-2. Activar **Authentication → Sign-in method → Email/Password** (deshabilitar auto-registro público desde la app; solo Admin crea usuarios).
-3. Activar **Cloud Firestore** en modo producción (región cercana a LATAM, p. ej. `us-central1` o `southamerica-east1`).
-4. Activar **Firebase Hosting** y registrar una **Web App** para obtener las variables públicas `NEXT_PUBLIC_FIREBASE_*`.
-5. Crear el primer usuario administrador en **Authentication** y crear manualmente su documento `users/{uid}` en Firestore:
+1. En [Firebase Console](https://console.firebase.google.com/) bajo la cuenta bóveda **`bbp.bebop@gmail.com`**, crear el proyecto **`bebop-montemar-staging`** (Google Analytics desactivado) y agregar colaboradores técnicos con rol IAM **`Editor`**.
+2. Activar **Authentication → Sign-in method → Email/Password** (deshabilitar auto-registro público desde la app; solo Admin crea encargados).
+3. Activar **Cloud Firestore** en modo producción (región `us-east1`).
+4. Activar **Firebase Hosting** y registrar la Web App `montemar-staging-web` para obtener las variables públicas `NEXT_PUBLIC_FIREBASE_*`.
+5. Crear el primer usuario administrador en **Authentication** y crear manualmente su documento `users/{uid}` en Firestore *(nota: para `admin`, omitir `branchId` o dejarlo en `null` es igualmente válido en `firestore.rules` y Zod)*:
    ```json
    {
      "email": "admin@montemar.com",
-     "displayName": "Administrador Montemar",
+     "displayName": "Admin Montemar",
      "role": "admin",
-     "branchId": null,
      "active": true
    }
    ```
+   *(Los encargados de sucursal `branch_manager` se crean directamente desde la interfaz `/admin/sucursales`).*
 
 ### 2.2 Endurecimiento de Cloudinary Free (`montemar/staging/`)
 1. En Cloudinary Console → *Settings → Upload → Upload presets*, crear un preset **Unsigned** dedicado para Staging:
@@ -53,8 +53,8 @@
    * **Use filename / Unique filename:** `false` / `true` (nombres aleatorios no predecibles)
 
 ### 2.3 Variables de Entorno de Staging y Despliegue
-1. Configurar las variables de compilación para Staging (`NEXT_PUBLIC_APP_ENV=staging`, `NEXT_PUBLIC_USE_FIREBASE_EMULATOR=false`, `NEXT_PUBLIC_FIREBASE_*` de `montemar-staging`, `NEXT_PUBLIC_CLOUDINARY_*`, `NEXT_PUBLIC_CATALOG_BASE_URL=https://montemar-staging.web.app`).
-2. Ejecutar verificación completa y desplegar reglas, índices y hosting contra `montemar-staging`:
+1. Configurar las variables de compilación para Staging (`NEXT_PUBLIC_APP_ENV=staging`, `NEXT_PUBLIC_USE_FIREBASE_EMULATOR=false`, `NEXT_PUBLIC_FIREBASE_*` de `bebop-montemar-staging`, `NEXT_PUBLIC_CLOUDINARY_*`, `NEXT_PUBLIC_CATALOG_BASE_URL=https://bebop-montemar-staging.web.app`).
+2. Ejecutar verificación completa y desplegar reglas, índices y hosting contra `bebop-montemar-staging`:
    ```powershell
    npx next typegen
    npx tsc --noEmit
@@ -62,22 +62,22 @@
    npm test
    npm run test:rules
    npm run build
-   firebase deploy --project montemar-staging --only firestore:rules,firestore:indexes,hosting
+   firebase deploy --project bebop-montemar-staging --only firestore:rules,firestore:indexes,hosting
    ```
-3. Verificar cabeceras HTTP en vivo contra `https://montemar-staging.web.app` (`X-Content-Type-Options: nosniff`, `X-Frame-Options: DENY`, `Referrer-Policy`, `Permissions-Policy`, `Content-Security-Policy` con `https://res.cloudinary.com` en `img-src` y `connect-src`).
-4. Opcional: descomentar el job `firebase-preview` en `.github/workflows/ci-web.yml` tras añadir `FIREBASE_SERVICE_ACCOUNT_STAGING` en GitHub Secrets.
+3. Verificar cabeceras HTTP en vivo contra `https://bebop-montemar-staging.web.app` (`X-Content-Type-Options: nosniff`, `X-Frame-Options: DENY`, `Referrer-Policy`, `Permissions-Policy`, `Content-Security-Policy` con `https://res.cloudinary.com` en `img-src` y `connect-src`).
+4. Opcional: descomentar el job `firebase-preview` en `.github/workflows/ci-web.yml` tras añadir `FIREBASE_SERVICE_ACCOUNT_STAGING` (Service Account de `bebop-montemar-staging`) en GitHub Secrets de `be-bop-labs/Montemar_Gestion`.
 
 ---
 
 ## 3. Checklist Pre-Despliegue a Producción (Fase 7)
 
-* [ ] UAT aprobado explícitamente por Montemar Parfums en `montemar-staging` (`docs/05_TASKS_AND_QA.md` §3).
+* [ ] UAT aprobado explícitamente por Montemar Parfums en `bebop-montemar-staging` (`docs/05_TASKS_AND_QA.md` §3).
 * [ ] Pull Request hacia `main` con CI 100% en verde (`secret-scan` Gitleaks, `typecheck`, `lint`, `tests`, `build`, `npm audit`, `firestore-rules`).
-* [ ] Proyecto dedicado `montemar-prod` creado bajo cuenta del cliente (plan Spark, 100% aislado de Staging).
-* [ ] Preset de Cloudinary de Producción (`montemar/prod/`) endurecido (`webp`/`png`, `<= 1 MB`, `overwrite: false`).
-* [ ] Variables `PROD_*` configuradas con `NEXT_PUBLIC_APP_ENV=production` y `NEXT_PUBLIC_USE_FIREBASE_EMULATOR=false`.
-* [ ] `firestore.rules` y `firestore.indexes.json` desplegados en `montemar-prod` antes de abrir tráfico.
-* [ ] Confirmación humana explícita antes de ejecutar `firebase deploy --project montemar-prod`.
+* [ ] Proyecto dedicado **`bebop-montemar-prod`** creado bajo **`bbp.bebop@gmail.com`** en **Plan Blaze** con **Backups automáticos + PITR 7 días + Budget Alert (\$5 USD)** (100% aislado de Staging).
+* [ ] Almacenamiento multimedia de Producción configurado en **Cloudflare R2** (`bebop-montemar-media`, \$0 egreso) o preset endurecido (`montemar/prod/`, `webp`/`png`, `<= 1 MB`, `overwrite: false`) + `Cache-Control` configurado en `firebase.json`.
+* [ ] Variables `PROD_*` configuradas en GitHub Secrets con `NEXT_PUBLIC_APP_ENV=production` y `NEXT_PUBLIC_USE_FIREBASE_EMULATOR=false`.
+* [ ] `firestore.rules` y `firestore.indexes.json` desplegados en `bebop-montemar-prod` antes de abrir tráfico.
+* [ ] Confirmación humana explícita antes de ejecutar el release a `bebop-montemar-prod` (vía GitHub Actions con Service Account).
 * [ ] Tag semántico creado tras confirmar Smoke Test: `git tag -a v1.0.0 -m "Release v1.0.0"`.
 
 ---
@@ -85,18 +85,18 @@
 ## 4. Procedimiento de Despliegue y Rollback (Producción)
 
 ### Despliegue Estándar (Solo con confirmación explícita)
-1. Confirmar `main` limpio y sincronizado con CI en verde.
-2. Compilar con variables de entorno de `montemar-prod` (`npm run build`).
+1. Confirmar `main` limpio y sincronizado con CI en verde en `be-bop-labs/Montemar_Gestion`.
+2. Compilar con variables de entorno de `bebop-montemar-prod` (`npm run build`) o disparar el workflow autorizado en GitHub Actions.
 3. Desplegar reglas, índices y sitio estático:
    ```powershell
-   firebase deploy --project montemar-prod --only firestore:rules,firestore:indexes,hosting
+   firebase deploy --project bebop-montemar-prod --only firestore:rules,firestore:indexes,hosting
    ```
 4. Ejecutar el **Smoke Test Post-Despliegue** (Sección 5).
 
 ### Procedimiento de Rollback
 1. **Frontend (Firebase Hosting):** En *Firebase Console → Hosting → Release History*, pulsar **Rollback** sobre la versión estable anterior (efecto en < 1 minuto), o hacer checkout del tag previo (`git checkout v1.0.x`) y re-desplegar.
 2. **Reglas de Firestore:** En *Firebase Console → Firestore → Rules → Version History*, restaurar la revisión anterior validada.
-3. **Datos / Respaldos:** En plan Spark, exportar mensualmente el inventario y el resumen financiero en `.xlsx` desde el panel Admin (`/admin` → `Exportar Excel`, `/admin/inventario`). Si el cliente activa plan Blaze en el futuro, habilitar *Scheduled Backups* automáticos en Cloud Firestore con alerta de presupuesto al 50%, 80% y 100% de \$15 USD/mes.
+3. **Datos / Respaldos:** En `bebop-montemar-prod` (Plan Blaze), restaurar mediante **PITR 7 días** o backup diario programado (con Budget Alert al 50%, 80% y 100% de \$5 USD/mes). En Staging (Spark), los datos son de prueba recreables.
 
 ---
 
