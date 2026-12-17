@@ -20,10 +20,13 @@ jobs:
         with:
           fetch-depth: 0
 
-      - name: Ejecutar Gitleaks
-        uses: gitleaks/gitleaks-action@v2
-        env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      - name: Instalar y ejecutar Gitleaks CLI (Open Source)
+        run: |
+          GITLEAKS_VERSION="8.30.1"
+          curl -sSfL "https://github.com/gitleaks/gitleaks/releases/download/v${GITLEAKS_VERSION}/gitleaks_${GITLEAKS_VERSION}_linux_x64.tar.gz" -o /tmp/gitleaks.tar.gz
+          tar -xzf /tmp/gitleaks.tar.gz -C /tmp gitleaks
+          /tmp/gitleaks git --verbose --redact
+          /tmp/gitleaks detect --source . --no-git --verbose --redact
 
   quality-and-build:
     name: Typecheck, Lint, Tests, Build y Auditoría
@@ -69,11 +72,11 @@ jobs:
           node-version: "22"
           cache: "npm"
 
-      - name: Configurar Java 21 (Emulador Firebase)
+      - name: Configurar Java 25 (Emulador Firebase)
         uses: actions/setup-java@v4
         with:
           distribution: temurin
-          java-version: "21"
+          java-version: "25"
 
       - name: Instalar dependencias (npm ci)
         run: npm ci
