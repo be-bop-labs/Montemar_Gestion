@@ -1,18 +1,37 @@
 "use client";
 
-import { useEffect, useState, type FormEvent } from "react";
-import { AlertCircle, ChevronDown, ChevronUp, Loader2, X } from "lucide-react";
-import type { AdminInventoryRecord } from "@/lib/inventory/inventory-helpers";
+import { useEffect, useMemo, useState, type FormEvent } from "react";
 import {
+  AlertCircle,
+  CheckCircle2,
+  ChevronDown,
+  ChevronUp,
+  History,
+  Loader2,
+  PackagePlus,
+  X,
+} from "lucide-react";
+import { StockAlertBadge } from "@/components/inventory/StockAlertBadge";
+import {
+  getInventoryDisplayName,
+  type AdminInventoryRecord,
+} from "@/lib/inventory/inventory-helpers";
+import {
+  classifyStockAlert,
   convertMinStockInputUnit,
   evaluateMinStockInput,
   getPreferredMinStockDisplay,
 } from "@/lib/inventory/stock-alerts";
 import {
+  formatStorageQuantity,
   getDefaultUnitTypeForCategory,
   toStorageQuantity,
 } from "@/lib/inventory/units-and-money";
-import { saveInventoryProduct } from "@/services/inventory.service";
+import {
+  listBodegaMovements,
+  recordBodegaEntry,
+  saveInventoryProduct,
+} from "@/services/inventory.service";
 import {
   FRAGRANCE_INTENSITIES,
   FRAGRANCE_INTENSITY_LABELS,
@@ -24,6 +43,7 @@ import {
   OLFACTORY_FAMILY_LABELS,
   PRODUCT_GENDERS,
   PRODUCT_GENDER_LABELS,
+  type BodegaMovement,
   type FragranceIntensity,
   type FragranceOccasion,
   type InputUnit,
@@ -39,6 +59,8 @@ interface InventoryFormModalProps {
   onSaved: () => Promise<void>;
 }
 
+type EditModalTab = "details" | "stock";
+
 const ENVASE_SUBCATEGORY_SUGGESTIONS = [
   "BOTELLAS",
   "SPLASH",
@@ -46,6 +68,14 @@ const ENVASE_SUBCATEGORY_SUGGESTIONS = [
   "TIRA OLFATIVA",
   "GRAFADORA",
 ] as const;
+
+const MOVEMENT_TYPE_LABELS: Record<BodegaMovement["type"], string> = {
+  ENTRY: "Entrada",
+  DISPATCH: "Despacho",
+  ANULACION_IN: "Anulación",
+  RETURN_IN: "Devolución",
+  ADJUST: "Ajuste",
+};
 
 export function InventoryFormModal({
   record,
@@ -55,6 +85,8 @@ export function InventoryFormModal({
 }: InventoryFormModalProps) {
   const isEditing = record !== null;
   const existingItem = record?.item ?? null;
+
+  const [activeTab, setActiveTab] = useState<EditModalTab>("details");
 
   const [category, setCategory] = useState<InventoryCategory>(
     existingItem?.category ?? "ESENCIA",
@@ -121,13 +153,65 @@ export function InventoryFormModal({
   const unitType = getDefaultUnitTypeForCategory(category);
   const supportsOlfactoryProfile = category !== "ENVASE";
 
+  // Estado para pestaña "Stock y Entradas" (solo en modo edición)
+  const [currentStockBodega, setCurrentStockBodega] = useState(
+    existingItem?.stockBodega ?? 0,
+  );
+  const [entryInputUnit, setEntryInputUnit] = useState<InputUnit>(
+    (existingItem?.unitType ?? unitType) === "GRAM" ? "kg" : "Und",
+  );
+  const [entryQuantityInput, setEntryQuantityInput] = useState("");
+  const [entryReason, setEntryReason] = useState("Reposición de Bodega");
+  const [savingEntry, setSavingEntry] = useState(false);
+  const [entrySuccessMsg, setEntrySuccessMsg] = useState<string | null>(null);
+  const [movements, setMovements] = useState<BodegaMovement[]>([]);
+  const [movementsLoaded, setMovementsLoaded] = useState(false);
+  const [loadingMovements, setLoadingMovements] = useState(false);
+
+  const isBusy = saving || savingEntry;
+
   useEffect(() => {
     function onKeyDown(e: KeyboardEvent) {
-      if (e.key === "Escape" && !saving) onClose();
+      if (e.key === "Escape" && !isBusy) onClose();
     }
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
-  }, [onClose, saving]);
+  }, [isBusy, onClose]);
+
+  async function loadRecentMovements(itemId: string) {
+    setLoadingMovements(true);
+    try {
+      const rows = await listBodegaMovements(itemId, 5);
+      setMovements(rows);
+      setMovementsLoaded(true);
+    } catch {
+      // Historial reciente es informativo; no bloquea el registro de entrada.
+    } finally {
+      setLoadingMovements(false);
+    }
+  }
+
+  function handleSwitchToStockTab() {
+    setError(null);
+    setEntrySuccessMsg(null);
+    setActiveTab("stock");
+    if (existingItem && !movementsLoaded && !loadingMovements) {
+      void loadRecentMovements(existingItem.id);
+    }
+  }
+
+  const previewEntryDelta = useMemo(() => {
+    if (!existingItem) return null;
+    const trimmed = entryQuantityInput.trim().replace(",", ".");
+    if (!trimmed) return null;
+    const num = Number(trimmed);
+    if (!Number.isFinite(num) || num <= 0) return null;
+    try {
+      return toStorageQuantity(num, entryInputUnit, existingItem.unitType);
+    } catch {
+      return null;
+    }
+  }, [entryInputUnit, entryQuantityInput, existingItem]);
 
   function handleMinStockUnitSwitch(nextUnit: "g" | "kg") {
     if (unitType !== "GRAM" || minStockUnit === nextUnit) return;
@@ -135,6 +219,51 @@ export function InventoryFormModal({
       convertMinStockInputUnit(prev, minStockUnit, nextUnit),
     );
     setMinStockUnit(nextUnit);
+  }
+
+  async function handleEntrySubmit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!existingItem) return;
+    setError(null);
+    setEntrySuccessMsg(null);
+
+    const parsedNum = Number(entryQuantityInput.trim().replace(",", "."));
+    if (
+      entryQuantityInput.trim().length === 0 ||
+      !Number.isFinite(parsedNum) ||
+      parsedNum <= 0
+    ) {
+      setError("La cantidad de entrada debe ser mayor a 0.");
+      return;
+    }
+
+    setSavingEntry(true);
+    try {
+      const result = await recordBodegaEntry(
+        {
+          itemId: existingItem.id,
+          quantity: parsedNum,
+          inputUnit: entryInputUnit,
+          unitType: existingItem.unitType,
+          reason: entryReason,
+        },
+        actorUid,
+      );
+      setCurrentStockBodega(result.newStockBodega);
+      setEntryQuantityInput("");
+      setEntrySuccessMsg(
+        `Entrada registrada (+${formatStorageQuantity(result.deltaQty, existingItem.unitType)}).`,
+      );
+      await Promise.all([onSaved(), loadRecentMovements(existingItem.id)]);
+    } catch (err) {
+      setError(
+        err instanceof Error
+          ? err.message
+          : "No fue posible registrar la entrada.",
+      );
+    } finally {
+      setSavingEntry(false);
+    }
   }
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
@@ -161,7 +290,7 @@ export function InventoryFormModal({
       capacityMl = cap;
     }
 
-    let stockBodega = existingItem?.stockBodega ?? 0;
+    let stockBodega = currentStockBodega;
     if (!isEditing) {
       const rawStock = Number(initialStockInput.trim().replace(",", ".") || "0");
       if (!Number.isFinite(rawStock) || rawStock < 0) {
@@ -244,6 +373,11 @@ export function InventoryFormModal({
     }
   }
 
+  const currentAlertStatus = existingItem
+    ? classifyStockAlert(currentStockBodega, existingItem.minStockBodega)
+    : "NORMAL";
+  const isEntryGram = existingItem?.unitType === "GRAM";
+
   return (
     <div
       className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4"
@@ -251,24 +385,84 @@ export function InventoryFormModal({
       aria-modal="true"
       aria-labelledby="inventory-form-title"
     >
-      <div className="max-h-[90vh] w-full max-w-2xl overflow-y-auto rounded-xl border border-border-subtle bg-surface p-6">
-        <div className="flex items-center justify-between gap-4">
-          <h2
-            id="inventory-form-title"
-            className="font-display text-xl font-semibold text-text-primary"
-          >
-            {isEditing ? "Editar producto" : "Nuevo producto"}
-          </h2>
+      <div className="max-h-[90vh] w-full max-w-2xl overflow-y-auto rounded-xl border border-border-subtle bg-surface p-5 sm:p-6">
+        <div className="flex items-start justify-between gap-3">
+          <div className="min-w-0">
+            <h2
+              id="inventory-form-title"
+              className="truncate font-display text-xl font-semibold text-text-primary"
+            >
+              {isEditing && existingItem
+                ? getInventoryDisplayName(existingItem)
+                : "Nuevo producto"}
+            </h2>
+            {isEditing && existingItem && (
+              <div className="mt-1 flex flex-wrap items-center gap-2 text-xs text-text-secondary">
+                <span className="tabular-nums font-medium">
+                  REF {existingItem.ref}
+                </span>
+                <span aria-hidden="true">·</span>
+                <span>{INVENTORY_CATEGORY_LABELS[existingItem.category]}</span>
+                <span
+                  className={`inline-flex items-center rounded-full border px-2 py-0.5 text-[11px] font-medium ${
+                    active
+                      ? "border-emerald-200 bg-emerald-50 text-emerald-700"
+                      : "border-rose-200 bg-rose-50 text-rose-700"
+                  }`}
+                >
+                  {active ? "Activo" : "Inactivo"}
+                </span>
+              </div>
+            )}
+          </div>
           <button
             type="button"
             onClick={onClose}
-            disabled={saving}
+            disabled={isBusy}
             aria-label="Cerrar"
-            className="flex h-11 w-11 items-center justify-center rounded-lg text-text-secondary hover:bg-surface-muted hover:text-text-primary"
+            className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg text-text-secondary hover:bg-surface-muted hover:text-text-primary"
           >
             <X className="h-4 w-4" aria-hidden="true" />
           </button>
         </div>
+
+        {isEditing && existingItem && (
+          <div
+            role="tablist"
+            aria-label="Secciones del producto"
+            className="mt-4 grid w-full grid-cols-2 rounded-lg bg-surface-muted p-1"
+          >
+            <button
+              type="button"
+              role="tab"
+              aria-selected={activeTab === "details"}
+              onClick={() => {
+                setError(null);
+                setActiveTab("details");
+              }}
+              className={`min-h-10 rounded-md px-3 text-sm font-medium transition-colors ${
+                activeTab === "details"
+                  ? "bg-surface text-text-primary shadow-xs"
+                  : "text-text-secondary hover:text-text-primary"
+              }`}
+            >
+              Datos y Precio
+            </button>
+            <button
+              type="button"
+              role="tab"
+              aria-selected={activeTab === "stock"}
+              onClick={handleSwitchToStockTab}
+              className={`min-h-10 rounded-md px-3 text-sm font-medium transition-colors ${
+                activeTab === "stock"
+                  ? "bg-surface text-text-primary shadow-xs"
+                  : "text-text-secondary hover:text-text-primary"
+              }`}
+            >
+              Stock y Entradas
+            </button>
+          </div>
+        )}
 
         {error && (
           <div
@@ -283,6 +477,242 @@ export function InventoryFormModal({
           </div>
         )}
 
+        {isEditing && existingItem && activeTab === "stock" ? (
+          <div className="mt-5 space-y-5">
+            {/* Resumen de stock actual */}
+            <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-border-subtle bg-canvas px-4 py-3.5">
+              <div>
+                <div className="text-[11px] font-medium uppercase tracking-[0.1em] text-text-secondary">
+                  Stock actual en Bodega
+                </div>
+                <div className="mt-1 flex flex-wrap items-center gap-2">
+                  <span className="tabular-nums text-lg font-semibold text-text-primary">
+                    {formatStorageQuantity(
+                      currentStockBodega,
+                      existingItem.unitType,
+                    )}
+                  </span>
+                  {active && <StockAlertBadge status={currentAlertStatus} />}
+                </div>
+              </div>
+              {existingItem.minStockBodega > 0 && (
+                <div className="text-right text-xs text-text-secondary">
+                  <div>Stock mínimo</div>
+                  <div className="tabular-nums mt-0.5 font-medium text-text-primary">
+                    {formatStorageQuantity(
+                      existingItem.minStockBodega,
+                      existingItem.unitType,
+                    )}
+                  </div>
+                </div>
+              )}
+            </div>
+
+            {entrySuccessMsg && (
+              <div
+                role="status"
+                className="flex items-center gap-2 rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-2.5 text-sm text-emerald-800"
+              >
+                <CheckCircle2
+                  className="h-4 w-4 shrink-0 text-emerald-700"
+                  aria-hidden="true"
+                />
+                <span>{entrySuccessMsg}</span>
+              </div>
+            )}
+
+            {/* Formulario integrado de Entrada a Bodega */}
+            <form
+              onSubmit={handleEntrySubmit}
+              noValidate
+              className="space-y-4 rounded-xl border border-border-subtle bg-surface p-4"
+            >
+              <div className="flex items-center gap-2 text-sm font-semibold text-text-primary">
+                <PackagePlus
+                  className="h-4 w-4 text-brand-accent-text"
+                  aria-hidden="true"
+                />
+                <span>Registrar entrada a Bodega</span>
+              </div>
+
+              <div>
+                <label
+                  htmlFor="inv-entry-quantity"
+                  className="block text-sm font-medium text-text-primary"
+                >
+                  Cantidad a ingresar
+                </label>
+                <div className="mt-1.5 flex gap-2">
+                  <input
+                    id="inv-entry-quantity"
+                    type="number"
+                    min="0"
+                    step={entryInputUnit === "kg" ? "0.001" : "1"}
+                    required
+                    disabled={savingEntry}
+                    value={entryQuantityInput}
+                    onChange={(e) => setEntryQuantityInput(e.target.value)}
+                    placeholder={
+                      entryInputUnit === "kg"
+                        ? "2.5"
+                        : isEntryGram
+                          ? "500"
+                          : "50"
+                    }
+                    className="tabular-nums min-h-11 flex-1 rounded-lg border border-border-subtle bg-surface px-3.5 text-sm text-text-primary focus:border-brand-primary focus:outline-none"
+                  />
+                  {isEntryGram ? (
+                    <div
+                      role="group"
+                      aria-label="Unidad de entrada"
+                      className="inline-flex rounded-lg bg-surface-muted p-1"
+                    >
+                      <button
+                        type="button"
+                        disabled={savingEntry}
+                        onClick={() => setEntryInputUnit("g")}
+                        className={`min-h-9 rounded-md px-3.5 text-xs font-medium transition-colors ${
+                          entryInputUnit === "g"
+                            ? "bg-surface text-text-primary shadow-xs"
+                            : "text-text-secondary hover:text-text-primary"
+                        }`}
+                      >
+                        g
+                      </button>
+                      <button
+                        type="button"
+                        disabled={savingEntry}
+                        onClick={() => setEntryInputUnit("kg")}
+                        className={`min-h-9 rounded-md px-3.5 text-xs font-medium transition-colors ${
+                          entryInputUnit === "kg"
+                            ? "bg-surface text-text-primary shadow-xs"
+                            : "text-text-secondary hover:text-text-primary"
+                        }`}
+                      >
+                        kg
+                      </button>
+                    </div>
+                  ) : (
+                    <span className="inline-flex min-h-11 items-center rounded-lg border border-border-subtle bg-surface-muted px-3.5 text-xs font-medium text-text-secondary">
+                      Und
+                    </span>
+                  )}
+                </div>
+
+                {previewEntryDelta !== null && (
+                  <div className="tabular-nums mt-2 flex items-center justify-between rounded-md bg-brand-accent-soft px-3 py-1.5 text-xs text-brand-accent-text">
+                    <span>
+                      +{previewEntryDelta.toLocaleString("es-CO")}{" "}
+                      {isEntryGram ? "g" : "Und"}
+                    </span>
+                    <span>
+                      Resultante:{" "}
+                      {formatStorageQuantity(
+                        currentStockBodega + previewEntryDelta,
+                        existingItem.unitType,
+                      )}
+                    </span>
+                  </div>
+                )}
+              </div>
+
+              <div>
+                <label
+                  htmlFor="inv-entry-reason"
+                  className="block text-sm font-medium text-text-primary"
+                >
+                  Motivo
+                </label>
+                <input
+                  id="inv-entry-reason"
+                  type="text"
+                  required
+                  disabled={savingEntry}
+                  value={entryReason}
+                  onChange={(e) => setEntryReason(e.target.value)}
+                  placeholder="Ej. Compra proveedor Iber"
+                  className="mt-1.5 min-h-11 w-full rounded-lg border border-border-subtle bg-surface px-3.5 text-sm text-text-primary focus:border-brand-primary focus:outline-none"
+                />
+              </div>
+
+              <div className="flex items-center justify-end gap-3 pt-1">
+                <button
+                  type="button"
+                  onClick={onClose}
+                  disabled={savingEntry}
+                  className="min-h-11 rounded-lg border border-border-subtle bg-surface px-4 text-sm font-medium text-text-primary hover:bg-surface-muted"
+                >
+                  Cerrar
+                </button>
+                <button
+                  type="submit"
+                  disabled={savingEntry}
+                  className="inline-flex min-h-11 items-center gap-2 rounded-lg bg-brand-primary px-4 text-sm font-medium text-white hover:bg-brand-primary-hover disabled:opacity-60"
+                >
+                  {savingEntry && (
+                    <Loader2
+                      className="h-4 w-4 animate-spin"
+                      aria-hidden="true"
+                    />
+                  )}
+                  Registrar entrada
+                </button>
+              </div>
+            </form>
+
+            {/* Últimos movimientos */}
+            <div className="border-t border-border-subtle pt-4">
+              <div className="flex items-center gap-2 text-xs font-medium uppercase tracking-[0.08em] text-text-secondary">
+                <History className="h-3.5 w-3.5" aria-hidden="true" />
+                <span>Movimientos recientes</span>
+              </div>
+
+              {loadingMovements ? (
+                <div className="mt-2.5 space-y-2">
+                  <div className="h-8 animate-pulse rounded-md bg-surface-muted" />
+                  <div className="h-8 animate-pulse rounded-md bg-surface-muted" />
+                </div>
+              ) : movements.length === 0 ? (
+                <p className="mt-2 text-xs text-text-secondary">
+                  Sin movimientos registrados aún.
+                </p>
+              ) : (
+                <ul className="mt-2.5 divide-y divide-border-subtle text-xs">
+                  {movements.map((mov) => (
+                    <li
+                      key={mov.id}
+                      className="flex items-center justify-between gap-2 py-2"
+                    >
+                      <div className="min-w-0">
+                        <span className="font-medium text-text-primary">
+                          {MOVEMENT_TYPE_LABELS[mov.type]}
+                        </span>
+                        {mov.reason && (
+                          <span className="ml-2 truncate text-text-secondary">
+                            {mov.reason}
+                          </span>
+                        )}
+                      </div>
+                      <span
+                        className={`tabular-nums shrink-0 font-medium ${
+                          mov.deltaQty >= 0
+                            ? "text-emerald-700"
+                            : "text-rose-700"
+                        }`}
+                      >
+                        {mov.deltaQty >= 0 ? "+" : "-"}
+                        {formatStorageQuantity(
+                          Math.abs(mov.deltaQty),
+                          mov.unitType,
+                        )}
+                      </span>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </div>
+          </div>
+        ) : (
         <form onSubmit={handleSubmit} noValidate className="mt-5 space-y-4">
           <div className="grid gap-4 sm:grid-cols-2">
             <div>
@@ -814,18 +1244,23 @@ export function InventoryFormModal({
             </div>
           )}
 
-          <label className="flex min-h-11 cursor-pointer items-center gap-3 text-sm text-text-primary">
+          <label className="flex min-h-12 cursor-pointer items-center justify-between gap-3 rounded-lg border border-border-subtle bg-canvas/60 px-4 py-2.5 text-sm text-text-primary">
+            <div>
+              <span className="font-medium">Producto activo</span>
+              <p className="text-xs text-text-secondary">
+                Disponible para facturación y operación en Bodega
+              </p>
+            </div>
             <input
               type="checkbox"
               checked={active}
               disabled={saving}
               onChange={(e) => setActive(e.target.checked)}
-              className="h-4 w-4 rounded border-border-subtle accent-brand-primary"
+              className="h-4 w-4 shrink-0 rounded border-border-subtle accent-brand-primary"
             />
-            <span>Producto activo</span>
           </label>
 
-          <div className="flex items-center justify-end gap-3 pt-2">
+          <div className="flex items-center justify-end gap-3 border-t border-border-subtle pt-4">
             <button
               type="button"
               onClick={onClose}
@@ -846,6 +1281,7 @@ export function InventoryFormModal({
             </button>
           </div>
         </form>
+        )}
       </div>
     </div>
   );

@@ -50,6 +50,7 @@
 * [x] `T6.3` Implementar barra ágil de captura por teclado en Facturación (Esencias en `kg` por defecto), suma automática de referencias repetidas, ordenamiento `último → primero` por defecto y selector de PDV sobre el Resumen (`QA-11`).
 * [x] `T6.4` Implementar alta exprés de producto / ingreso rápido de stock desde Facturación y protección combinada de borradores en curso (confirmación al cambiar de módulo + respaldo local automático).
 * [x] `T6.5` Rediseñar módulo de `Puntos de Venta` y `Encargados` con tarjetas integradas por PDV, asignación directa y modales de eliminación segura (`QA-12`).
+* [x] `T6.6` *(v1.1.1)* Ajustar sello centrado `por be-bop | LABS`, corregir responsividad móvil en `Inventario` y `Puntos de Venta` y convertir filas/tarjetas de `Inventario`, `Puntos de Venta` y `Encargados` en elementos clicables con acciones unificadas en modal (`QA-12`).
 
 ---
 

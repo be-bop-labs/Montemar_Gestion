@@ -40,4 +40,16 @@ Registro cronológico de sesiones de levantamiento, revisión en Staging (UAT) y
    * Presentar tarjetas editoriales integradas por Punto de Venta mostrando sus datos y sus encargados asignados con botón directo `+ Asignar encargado`, conservando la pestaña directorio `Encargados` con buscador.
    * Habilitar eliminación permanente de **Puntos de Venta** (bloqueada solo si tienen envíos/devoluciones en tránsito o `stock > 0`; desactivando y desasignando automáticamente sus encargados con opción de borrarlos también) y de **Encargados**, manteniendo intactos los nombres históricos en facturas y reportes.
 
-* **Estado:** `[x]` Implementado en rama `feature/T6-mejoras-facturacion-pdv` · Pendiente de validación UAT del cliente en Staging.
+* **Estado:** `[x]` Implementado en PR #21 (`main`) y desplegado en Staging.
+
+---
+
+## Sesión 3 — Revisión Visual en Móvil: Sello `be-bop Labs`, Responsividad y Listas Clicables (`2026-12-17`)
+
+* **Entorno revisado:** `https://bebop-montemar-staging.web.app` (dispositivo móvil)
+* **Solicitudes de ajuste (`v1.1.1` / `T6.6`):**
+  1. **Sello `be-bop | LABS`:** Aumentar ligeramente el tamaño del logo/botón, centrarlo horizontalmente en la franja inferior del panel lateral Admin y usar únicamente la palabra **`por`** (en lugar de *"Desarrollado por"*) en el Catálogo Público.
+  2. **Responsividad móvil y patrón de listas clicables (`Inventario`, `Puntos de Venta` y `Encargados`):**
+     * Corregir alineación móvil de botones de cabecera, ocultar barras de scroll horizontales en rieles de pestañas, equilibrar filtros en grilla de 2 columnas y evitar solapamientos en filas de encargados dentro de tarjetas de PDV.
+     * Eliminar los botones de acción de las listas generales y hacer que cada elemento (producto, Punto de Venta o encargado) sea clicable para abrir su modal unificado con todas las acciones integradas sin saturar la interfaz.
+* **Estado:** `[x]` Implementado en `fix/T6.6-responsividad-listas-clicables` (`v1.1.1`).

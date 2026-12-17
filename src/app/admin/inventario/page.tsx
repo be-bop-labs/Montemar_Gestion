@@ -9,15 +9,12 @@ import {
   ChevronRight,
   FileSpreadsheet,
   Package,
-  PackagePlus,
-  Pencil,
   Plus,
   RefreshCw,
   Search,
   X,
 } from "lucide-react";
 import { RoleGuard } from "@/components/auth/RoleGuard";
-import { BodegaEntryModal } from "@/components/inventory/BodegaEntryModal";
 import { ExcelImportModal } from "@/components/inventory/ExcelImportModal";
 import { InventoryFormModal } from "@/components/inventory/InventoryFormModal";
 import { StockAlertBadge } from "@/components/inventory/StockAlertBadge";
@@ -41,10 +38,7 @@ import {
   summarizeBodegaStockAlerts,
 } from "@/lib/inventory/stock-alerts";
 import { formatStorageQuantity } from "@/lib/inventory/units-and-money";
-import {
-  listAdminInventory,
-  toggleInventoryItemActive,
-} from "@/services/inventory.service";
+import { listAdminInventory } from "@/services/inventory.service";
 import {
   INVENTORY_CATEGORY_LABELS,
   PRODUCT_GENDER_LABELS,
@@ -100,7 +94,6 @@ function AdminInventarioContent() {
   const [records, setRecords] = useState<AdminInventoryRecord[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
-  const [busyId, setBusyId] = useState<string | null>(null);
 
   const [categoryFilter, setCategoryFilter] =
     useState<InventoryCategoryFilter>("ALL");
@@ -117,7 +110,6 @@ function AdminInventarioContent() {
   const [productModalOpen, setProductModalOpen] = useState(false);
   const [editingRecord, setEditingRecord] =
     useState<AdminInventoryRecord | null>(null);
-  const [entryItem, setEntryItem] = useState<InventoryItem | null>(null);
   const [importModalOpen, setImportModalOpen] = useState(false);
 
   const loadData = useCallback(async () => {
@@ -236,42 +228,33 @@ function AdminInventarioContent() {
     setPage(1);
   }
 
-  async function handleToggleActive(item: InventoryItem) {
-    setBusyId(item.id);
-    setError(null);
-    try {
-      await toggleInventoryItemActive(item.id, !item.active);
-      await loadData();
-    } catch (err) {
-      setError(
-        err instanceof Error
-          ? err.message
-          : "No fue posible actualizar el estado del producto.",
-      );
-    } finally {
-      setBusyId(null);
-    }
+  function openEditProduct(record: AdminInventoryRecord) {
+    setEditingRecord(record);
+    setProductModalOpen(true);
   }
+
+  const showSubCategoryFilter =
+    categoryFilter === "ENVASE" && envaseSubCategories.length > 0;
 
   return (
     <>
-      {/* Encabezado limpio (cero subtítulos redundantes — RN-10) */}
-        <div className="flex flex-wrap items-center justify-between gap-3">
+      {/* Encabezado limpio y responsivo (cero subtítulos redundantes — RN-10) */}
+        <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
           <h1 className="font-display text-2xl font-semibold tracking-[-0.01em] text-text-primary sm:text-[28px]">
             Inventario
           </h1>
 
-          <div className="flex flex-wrap items-center gap-2.5">
+          <div className="grid w-full grid-cols-2 gap-2 sm:flex sm:w-auto sm:items-center sm:gap-2.5">
             <button
               type="button"
               onClick={() => setImportModalOpen(true)}
-              className="inline-flex min-h-11 items-center gap-2 rounded-lg border border-border-subtle bg-surface px-4 text-sm font-medium text-text-primary transition-colors hover:bg-surface-muted"
+              className="inline-flex min-h-11 items-center justify-center gap-2 rounded-lg border border-border-subtle bg-surface px-3 text-sm font-medium text-text-primary transition-colors hover:bg-surface-muted sm:px-4"
             >
               <FileSpreadsheet
-                className="h-4 w-4 text-brand-accent-text"
+                className="h-4 w-4 shrink-0 text-brand-accent-text"
                 aria-hidden="true"
               />
-              <span>Importar Excel</span>
+              <span className="truncate">Importar Excel</span>
             </button>
 
             <button
@@ -280,16 +263,16 @@ function AdminInventarioContent() {
                 setEditingRecord(null);
                 setProductModalOpen(true);
               }}
-              className="inline-flex min-h-11 items-center gap-2 rounded-lg bg-brand-primary px-4 text-sm font-medium text-white transition-colors hover:bg-brand-primary-hover"
+              className="inline-flex min-h-11 items-center justify-center gap-2 rounded-lg bg-brand-primary px-3 text-sm font-medium text-white transition-colors hover:bg-brand-primary-hover sm:px-4"
             >
-              <Plus className="h-4 w-4" aria-hidden="true" />
-              <span>Nuevo producto</span>
+              <Plus className="h-4 w-4 shrink-0" aria-hidden="true" />
+              <span className="truncate">Nuevo producto</span>
             </button>
           </div>
         </div>
 
-        {/* Segmented Control — 4 líneas comerciales */}
-        <div className="mt-6 overflow-x-auto pb-1">
+        {/* Segmented Control — 4 líneas comerciales (sin scrollbar gris en móvil) */}
+        <div className="no-scrollbar -mx-1 mt-6 overflow-x-auto px-1 pb-1">
           <div
             role="tablist"
             aria-label="Líneas de inventario"
@@ -320,7 +303,7 @@ function AdminInventarioContent() {
           </div>
         </div>
 
-        {/* Buscador y filtros compactos */}
+        {/* Buscador y filtros compactos (grilla simétrica 2 columnas en móvil) */}
         <div className="mt-4 flex flex-col gap-2.5 sm:flex-row sm:flex-wrap sm:items-center">
           <div className="relative flex-1 sm:min-w-[260px]">
             <Search
@@ -353,51 +336,7 @@ function AdminInventarioContent() {
             )}
           </div>
 
-          <div className="flex flex-wrap items-center gap-2">
-            {categoryFilter === "ENVASE" && envaseSubCategories.length > 0 && (
-              <select
-                aria-label="Filtrar por subcategoría"
-                value={subCategoryFilter}
-                onChange={(e) => {
-                  setSubCategoryFilter(e.target.value);
-                  setPage(1);
-                }}
-                className="min-h-11 rounded-lg border border-border-subtle bg-surface px-3 text-sm text-text-primary focus:border-brand-primary focus:outline-none"
-              >
-                <option value="ALL">Todas las subcategorías</option>
-                {envaseSubCategories.map((sub) => (
-                  <option key={sub} value={sub}>
-                    {sub}
-                  </option>
-                ))}
-              </select>
-            )}
-
-            <button
-              type="button"
-              onClick={handleToggleAlertsQuickFilter}
-              aria-pressed={isAlertsQuickActive}
-              className={`inline-flex min-h-11 items-center gap-2 rounded-lg border px-3.5 text-sm font-medium transition-colors ${
-                isAlertsQuickActive
-                  ? "border-brand-primary bg-brand-primary text-white"
-                  : "border-border-subtle bg-surface text-text-primary hover:bg-surface-muted"
-              }`}
-            >
-              <AlertTriangle
-                className={`h-4 w-4 ${
-                  isAlertsQuickActive
-                    ? "text-brand-accent"
-                    : bodegaAlerts.alertsCount > 0
-                      ? "text-amber-700"
-                      : "text-text-secondary"
-                }`}
-                aria-hidden="true"
-              />
-              <span className="tabular-nums">
-                Alertas ({bodegaAlerts.alertsCount})
-              </span>
-            </button>
-
+          <div className="grid w-full grid-cols-2 gap-2 sm:flex sm:w-auto sm:flex-wrap sm:items-center">
             <select
               aria-label="Filtrar por stock"
               value={stockFilter}
@@ -405,7 +344,7 @@ function AdminInventarioContent() {
                 setStockFilter(e.target.value as InventoryStockFilter);
                 setPage(1);
               }}
-              className="h-11 rounded-lg border border-border-subtle bg-surface px-3 text-sm text-text-primary focus:border-brand-primary focus:outline-none"
+              className="h-11 w-full min-w-0 rounded-lg border border-border-subtle bg-surface px-3 text-sm text-text-primary focus:border-brand-primary focus:outline-none sm:w-auto"
             >
               <option value="ALL">Todo stock</option>
               <option value="ALERTS">Stock bajo y sin stock</option>
@@ -421,12 +360,58 @@ function AdminInventarioContent() {
                 setStatusFilter(e.target.value as InventoryStatusFilter);
                 setPage(1);
               }}
-              className="h-11 rounded-lg border border-border-subtle bg-surface px-3 text-sm text-text-primary focus:border-brand-primary focus:outline-none"
+              className="h-11 w-full min-w-0 rounded-lg border border-border-subtle bg-surface px-3 text-sm text-text-primary focus:border-brand-primary focus:outline-none sm:w-auto"
             >
               <option value="ALL">Todos los estados</option>
               <option value="ACTIVE">Activos</option>
               <option value="INACTIVE">Inactivos</option>
             </select>
+
+            {showSubCategoryFilter && (
+              <select
+                aria-label="Filtrar por subcategoría"
+                value={subCategoryFilter}
+                onChange={(e) => {
+                  setSubCategoryFilter(e.target.value);
+                  setPage(1);
+                }}
+                className="min-h-11 w-full min-w-0 rounded-lg border border-border-subtle bg-surface px-3 text-sm text-text-primary focus:border-brand-primary focus:outline-none sm:w-auto"
+              >
+                <option value="ALL">Todas las subcategorías</option>
+                {envaseSubCategories.map((sub) => (
+                  <option key={sub} value={sub}>
+                    {sub}
+                  </option>
+                ))}
+              </select>
+            )}
+
+            <button
+              type="button"
+              onClick={handleToggleAlertsQuickFilter}
+              aria-pressed={isAlertsQuickActive}
+              className={`${
+                showSubCategoryFilter ? "" : "col-span-2 sm:col-span-1"
+              } inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-lg border px-3.5 text-sm font-medium transition-colors sm:w-auto ${
+                isAlertsQuickActive
+                  ? "border-brand-primary bg-brand-primary text-white"
+                  : "border-border-subtle bg-surface text-text-primary hover:bg-surface-muted"
+              }`}
+            >
+              <AlertTriangle
+                className={`h-4 w-4 shrink-0 ${
+                  isAlertsQuickActive
+                    ? "text-brand-accent"
+                    : bodegaAlerts.alertsCount > 0
+                      ? "text-amber-700"
+                      : "text-text-secondary"
+                }`}
+                aria-hidden="true"
+              />
+              <span className="tabular-nums">
+                Alertas ({bodegaAlerts.alertsCount})
+              </span>
+            </button>
           </div>
         </div>
 
@@ -514,7 +499,7 @@ function AdminInventarioContent() {
           </section>
         ) : (
           <div className="mt-5">
-            {/* Tabla escritorio */}
+            {/* Tabla escritorio — filas clicables sin botones repetidos */}
             <div className="hidden overflow-hidden rounded-lg border border-border-subtle bg-surface md:block">
               <table className="w-full border-collapse text-left text-sm">
                 <thead>
@@ -529,8 +514,8 @@ function AdminInventarioContent() {
                       PRECIO 1
                     </th>
                     <th className="px-4 py-3 font-medium">Estado</th>
-                    <th className="px-4 py-3 text-right font-medium">
-                      Acciones
+                    <th className="w-10 px-3 py-3">
+                      <span className="sr-only">Detalle</span>
                     </th>
                   </tr>
                 </thead>
@@ -543,7 +528,20 @@ function AdminInventarioContent() {
                       item.minStockBodega,
                     );
                     return (
-                      <tr key={item.id} className="hover:bg-surface-muted/35">
+                      <tr
+                        key={item.id}
+                        role="button"
+                        tabIndex={0}
+                        aria-label={`Abrir ${getInventoryDisplayName(item)} (REF ${item.ref})`}
+                        onClick={() => openEditProduct(record)}
+                        onKeyDown={(e) => {
+                          if (e.key === "Enter" || e.key === " ") {
+                            e.preventDefault();
+                            openEditProduct(record);
+                          }
+                        }}
+                        className="group cursor-pointer transition-colors hover:bg-surface-muted/45 focus-visible:bg-surface-muted/55 focus-visible:outline-none"
+                      >
                         <td className="tabular-nums whitespace-nowrap px-4 py-3.5 text-xs font-medium text-text-secondary">
                           {item.ref}
                         </td>
@@ -596,42 +594,11 @@ function AdminInventarioContent() {
                         <td className="px-4 py-3.5">
                           <ItemStatusBadge active={item.active} />
                         </td>
-                        <td className="whitespace-nowrap px-4 py-3.5 text-right">
-                          <div className="inline-flex items-center gap-1.5">
-                            <button
-                              type="button"
-                              onClick={() => setEntryItem(item)}
-                              className="inline-flex min-h-9 items-center gap-1.5 rounded-md border border-border-subtle bg-surface px-2.5 text-xs font-medium text-text-primary hover:bg-surface-muted"
-                            >
-                              <PackagePlus
-                                className="h-3.5 w-3.5 text-brand-accent-text"
-                                aria-hidden="true"
-                              />
-                              Entrada
-                            </button>
-                            <button
-                              type="button"
-                              onClick={() => {
-                                setEditingRecord(record);
-                                setProductModalOpen(true);
-                              }}
-                              className="inline-flex min-h-9 items-center gap-1.5 rounded-md border border-border-subtle bg-surface px-2.5 text-xs font-medium text-text-primary hover:bg-surface-muted"
-                            >
-                              <Pencil
-                                className="h-3.5 w-3.5"
-                                aria-hidden="true"
-                              />
-                              Editar
-                            </button>
-                            <button
-                              type="button"
-                              disabled={busyId === item.id}
-                              onClick={() => void handleToggleActive(item)}
-                              className="inline-flex min-h-9 items-center rounded-md border border-border-subtle bg-surface px-2.5 text-xs font-medium text-text-secondary hover:bg-surface-muted hover:text-text-primary disabled:opacity-50"
-                            >
-                              {item.active ? "Desactivar" : "Activar"}
-                            </button>
-                          </div>
+                        <td className="px-3 py-3.5 text-right">
+                          <ChevronRight
+                            className="inline h-4 w-4 text-text-secondary/60 transition-transform group-hover:translate-x-0.5 group-hover:text-text-primary"
+                            aria-hidden="true"
+                          />
                         </td>
                       </tr>
                     );
@@ -640,7 +607,7 @@ function AdminInventarioContent() {
               </table>
             </div>
 
-            {/* Tarjetas móvil */}
+            {/* Tarjetas móvil — clicables y compactas sin botones repetidos */}
             <div className="space-y-3 md:hidden">
               {paginatedRecords.map((record) => {
                 const { item, cost } = record;
@@ -650,25 +617,33 @@ function AdminInventarioContent() {
                   item.minStockBodega,
                 );
                 return (
-                  <article
+                  <button
                     key={item.id}
-                    className="rounded-lg border border-border-subtle bg-surface p-4"
+                    type="button"
+                    onClick={() => openEditProduct(record)}
+                    className="group block w-full rounded-xl border border-border-subtle bg-surface p-4 text-left transition-colors hover:border-brand-primary/35 active:bg-surface-muted/40"
                   >
                     <div className="flex items-start justify-between gap-3">
-                      <div className="min-w-0">
+                      <div className="min-w-0 flex-1">
                         <div className="tabular-nums text-[11px] uppercase tracking-[0.12em] text-text-secondary">
                           {item.ref} · {INVENTORY_CATEGORY_LABELS[item.category]}
                         </div>
-                        <h2 className="mt-0.5 font-medium text-text-primary">
+                        <h2 className="mt-0.5 truncate font-medium text-text-primary">
                           {getInventoryDisplayName(item)}
                         </h2>
                         {secondaryMeta && (
-                          <p className="mt-0.5 text-xs text-text-secondary">
+                          <p className="mt-0.5 truncate text-xs text-text-secondary">
                             {secondaryMeta}
                           </p>
                         )}
                       </div>
-                      <ItemStatusBadge active={item.active} />
+                      <div className="flex shrink-0 items-center gap-1.5">
+                        <ItemStatusBadge active={item.active} />
+                        <ChevronRight
+                          className="h-4 w-4 text-text-secondary/60 transition-transform group-hover:translate-x-0.5 group-hover:text-text-primary"
+                          aria-hidden="true"
+                        />
+                      </div>
                     </div>
 
                     <div className="tabular-nums mt-3 flex items-start justify-between gap-2 border-t border-border-subtle pt-3 text-sm">
@@ -707,32 +682,7 @@ function AdminInventarioContent() {
                         {formatUnitCostUsd(cost?.precio1Usd, item.unitType)}
                       </div>
                     </div>
-
-                    <div className="mt-3 flex items-center gap-2">
-                      <button
-                        type="button"
-                        onClick={() => setEntryItem(item)}
-                        className="inline-flex min-h-11 flex-1 items-center justify-center gap-1.5 rounded-lg border border-border-subtle bg-surface px-3 text-sm font-medium text-text-primary hover:bg-surface-muted"
-                      >
-                        <PackagePlus
-                          className="h-4 w-4 text-brand-accent-text"
-                          aria-hidden="true"
-                        />
-                        Entrada
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setEditingRecord(record);
-                          setProductModalOpen(true);
-                        }}
-                        className="inline-flex min-h-11 flex-1 items-center justify-center gap-1.5 rounded-lg border border-border-subtle bg-surface px-3 text-sm font-medium text-text-primary hover:bg-surface-muted"
-                      >
-                        <Pencil className="h-4 w-4" aria-hidden="true" />
-                        Editar
-                      </button>
-                    </div>
-                  </article>
+                  </button>
                 );
               })}
             </div>
@@ -781,16 +731,6 @@ function AdminInventarioContent() {
             record={editingRecord}
             actorUid={actorUid}
             onClose={() => setProductModalOpen(false)}
-            onSaved={loadData}
-          />
-        )}
-
-        {entryItem && actorUid && (
-          <BodegaEntryModal
-            key={entryItem.id}
-            item={entryItem}
-            actorUid={actorUid}
-            onClose={() => setEntryItem(null)}
             onSaved={loadData}
           />
         )}
