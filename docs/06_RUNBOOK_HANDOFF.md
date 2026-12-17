@@ -114,9 +114,10 @@
 
 ### Administrador Central (`/login` → `/admin`)
 1. **Inventario (`/admin/inventario`):** Importar `Inventario.xlsx` (con vista previa y resolución de duplicados), crear/editar referencias de las 4 líneas, registrar entradas a Bodega y configurar el umbral de stock mínimo (`g`/`kg` en esencias, `Und` en resto). Usar el filtro rápido `Alertas` para revisar reposiciones.
-2. **Facturas y Devoluciones (`/admin/facturas`):** Crear borradores, emitir despachos con consecutivo `FAC-XXXX` (descuenta Bodega automáticamente), descargar Factura Interna en **PDF** o **Excel** sanitizado, anular con motivo auditable y confirmar/registrar devoluciones en la pestaña **Devoluciones**.
-3. **Resumen Financiero (`/admin`):** Filtrar por período, sucursal y estado para ver acumulados USD y cantidades; pulsar **Exportar Excel** para descargar el consolidado multi-hoja (`.xlsx`).
-4. **Catálogo & QR (`/admin/catalogo`):** Publicar/ocultar productos, cargar perfil olfativo y fotos PNG (compresión automática a `800×800` WebP), configurar WhatsApp y descargar el **Código QR** de alta resolución para imprimir en tienda.
+2. **Facturación y Devoluciones (`/admin/facturas`):** Capturar referencias ágilmente por teclado (`kg`/`g` en esencias, `Und` en resto), crear referencias o ingresar stock sin salir de la factura, guardar borradores (incluso sin PDV inicial), emitir despachos con consecutivo `FAC-XXXX` (descuenta Bodega automáticamente), descargar Factura Interna en **PDF** o **Excel** sanitizado, anular con motivo auditable y confirmar/registrar devoluciones en la pestaña **Devoluciones**.
+3. **Resumen Financiero (`/admin`):** Filtrar por período, Punto de Venta y estado para ver acumulados USD y cantidades; pulsar **Exportar Excel** para descargar el consolidado multi-hoja (`.xlsx`).
+4. **Puntos de Venta (`/admin/sucursales`):** Administrar tarjetas integradas de Puntos de Venta y sus encargados asignados, reasignar o eliminar de forma segura (validando saldo cero y cero envíos en tránsito).
+5. **Catálogo (`/admin/catalogo`):** Publicar/ocultar productos, cargar perfil olfativo y fotos PNG (compresión automática a `800×800` WebP), configurar WhatsApp y descargar el **Código QR** de alta resolución para imprimir en tienda.
 
 ### Encargado de Punto de Venta (`/login` → `/pdv`)
 1. **Envíos:** Confirmar la recepción física de envíos pendientes (con observaciones opcionales) para sumar automáticamente al inventario de la tienda, y descargar el comprobante sin precios si se requiere.

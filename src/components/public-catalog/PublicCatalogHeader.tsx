@@ -29,12 +29,20 @@ export function PublicCatalogHeader({
           type="button"
           onClick={onScrollToTop}
           aria-label={settings.companyName}
-          className="flex min-h-11 items-center rounded-lg py-1 text-left focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-accent"
+          className="flex min-h-11 items-center gap-2.5 rounded-lg py-1 text-left focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-accent sm:gap-3"
         >
           <Image
-            src="/brand/logo-nombre.png"
+            src="/brand/logotipo.png"
+            alt=""
+            width={44}
+            height={44}
+            priority
+            className="h-9 w-auto shrink-0 object-contain sm:h-11"
+          />
+          <Image
+            src="/brand/montemar-parfums-vertical.png"
             alt={settings.companyName}
-            width={184}
+            width={164}
             height={44}
             priority
             className="h-9 w-auto object-contain sm:h-11"

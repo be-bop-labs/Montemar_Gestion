@@ -97,7 +97,13 @@ service cloud.firestore {
         && data.email is string
         && data.email.size() > 0
         && (
-          (data.role == 'branch_manager' && data.branchId is string && data.branchId.size() > 0)
+          (
+            data.role == 'branch_manager'
+            && (
+              (data.branchId is string && data.branchId.size() > 0)
+              || (data.active == false && (!('branchId' in data) || data.branchId == null))
+            )
+          )
           || (data.role == 'admin' && (!('branchId' in data) || data.branchId == null))
         );
     }

@@ -840,4 +840,43 @@ describe("QA-01 — Inventario operativo y fallback fail-closed", () => {
       setDoc(doc(adminDb, "coleccion_desconocida", "doc-1"), { foo: "bar" }),
     );
   });
+
+  it("QA-10: permite desasignar branch_manager solo si active == false, eliminarlo y guardar borrador sin PDV", async () => {
+    const adminDb = testEnv.authenticatedContext("admin-1").firestore();
+
+    // Prohibido activar un encargado sin branchId
+    await assertFails(
+      updateDoc(doc(adminDb, "users", "manager-a"), {
+        branchId: null,
+        active: true,
+      }),
+    );
+
+    // Permitido desasignar encargado dejándolo inactivo al eliminar su Punto de Venta
+    await assertSucceeds(
+      updateDoc(doc(adminDb, "users", "manager-a"), {
+        branchId: null,
+        active: false,
+      }),
+    );
+
+    // El encargado desasignado queda sin acceso alguno
+    const unassignedMgrDb = testEnv.authenticatedContext("manager-a").firestore();
+    await assertFails(getDoc(doc(unassignedMgrDb, "inventory_items", "item-1")));
+    await assertFails(getDoc(doc(unassignedMgrDb, "branches", "branch-a")));
+
+    // Admin puede eliminar perfil de encargado y guardar borrador de factura sin branchId inicial
+    await assertSucceeds(deleteDoc(doc(adminDb, "users", "manager-a")));
+    await assertSucceeds(
+      setDoc(doc(adminDb, "invoices", "inv-draft-no-branch"), {
+        consecutivo: null,
+        branchId: "",
+        branchName: "",
+        status: "BORRADOR",
+        items: [],
+        totalUsd: 0,
+        createdByUid: "admin-1",
+      }),
+    );
+  });
 });

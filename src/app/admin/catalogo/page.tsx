@@ -265,7 +265,7 @@ export default function AdminCatalogoPage() {
         {/* Encabezado de 2 niveles — cero subtítulos redundantes (RN-10) */}
         <div className="flex flex-wrap items-center justify-between gap-3">
           <h1 className="font-display text-2xl font-semibold tracking-[-0.01em] text-text-primary sm:text-[28px]">
-            Catálogo &amp; QR
+            Catálogo
           </h1>
 
           <div className="flex flex-wrap items-center gap-2.5">

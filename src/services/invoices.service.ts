@@ -305,33 +305,37 @@ export async function saveDraftInvoice(
   }
 
   const { invoiceId, branchId, items, notes, totalUsd } = parsed.data;
-  const branchRef = doc(db, "branches", branchId);
+  const hasBranch = branchId.length > 0;
+  const branchRef = hasBranch ? doc(db, "branches", branchId) : null;
   const targetInvoiceRef = invoiceId
     ? doc(db, "invoices", invoiceId)
     : doc(collection(db, "invoices"));
 
   const persisted = await runTransaction(db, async (tx) => {
     // Lecturas primero
-    const branchSnap = await tx.get(branchRef);
+    const branchSnap = branchRef ? await tx.get(branchRef) : null;
     const existingSnap = invoiceId ? await tx.get(targetInvoiceRef) : null;
 
-    // Validaciones
-    if (!branchSnap.exists()) {
-      throw new InvoiceDomainError(
-        "BRANCH_NOT_FOUND",
-        "El Punto de Venta seleccionado no existe.",
-      );
-    }
+    // Validaciones de Punto de Venta cuando fue seleccionado
+    let branchName = "";
+    if (hasBranch) {
+      if (!branchSnap || !branchSnap.exists()) {
+        throw new InvoiceDomainError(
+          "BRANCH_NOT_FOUND",
+          "El Punto de Venta seleccionado no existe.",
+        );
+      }
 
-    const branchData = branchSnap.data() as Record<string, unknown>;
-    if (branchData.active !== true) {
-      throw new InvoiceDomainError(
-        "BRANCH_INACTIVE",
-        "El Punto de Venta seleccionado está inactivo.",
-      );
+      const branchData = branchSnap.data() as Record<string, unknown>;
+      if (branchData.active !== true) {
+        throw new InvoiceDomainError(
+          "BRANCH_INACTIVE",
+          "El Punto de Venta seleccionado está inactivo.",
+        );
+      }
+      branchName =
+        typeof branchData.name === "string" ? branchData.name : "";
     }
-    const branchName =
-      typeof branchData.name === "string" ? branchData.name : "";
 
     if (invoiceId) {
       if (!existingSnap || !existingSnap.exists()) {
@@ -532,6 +536,13 @@ export async function emitInvoice(
       throw new InvoiceDomainError(
         "EMPTY_INVOICE_ITEMS",
         "Agrega al menos un producto antes de emitir la factura interna.",
+      );
+    }
+
+    if (invoice.branchId.trim().length === 0) {
+      throw new InvoiceDomainError(
+        "BRANCH_NOT_FOUND",
+        "Selecciona un Punto de Venta destino antes de emitir la factura interna.",
       );
     }
 

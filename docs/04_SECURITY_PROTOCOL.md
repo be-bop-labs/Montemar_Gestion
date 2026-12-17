@@ -14,7 +14,7 @@
 | :--- | :---: | :---: | :---: | :--- |
 | `settings_public` | Lectura | Lectura | CRUD | Configuración pública de marca/WhatsApp. Cero datos internos. |
 | `catalog_public` | Lectura (solo `isPublished == true`) | Lectura | CRUD | **PROHIBIDO** almacenar `precio1Usd` o stock. `imageUrl` validada contra dominio Cloudinary autorizado. |
-| `users/{uid}` | ❌ | Lectura solo de su propio doc (`uid == auth.uid`) | CRUD | **PROHIBIDO** crear o editar `role`, `branchId` o `active` por el propio usuario. |
+| `users/{uid}` | ❌ | Lectura solo de su propio doc (`uid == auth.uid`) | CRUD | **PROHIBIDO** crear o editar `role`, `branchId` o `active` por el propio usuario. Un `branch_manager` solo puede tener `branchId == null` si `active == false` (desasignado tras eliminar PDV, con `0` acceso). |
 | `branches/{branchId}` | ❌ | Lectura solo de su propia sucursal (`branchId == X`) | CRUD | Aislamiento entre puntos de venta. |
 | `inventory_items` | ❌ | Lectura | CRUD | Datos maestros operativos (`REF`, nombre, categoría, unidad). **Sin precios**. |
 | `inventory_costs` | ❌ | **❌ DENEGADO** | CRUD | **Financiera crítica (`PRECIO 1` USD).** Jamás accesible por PDV ni público. |
