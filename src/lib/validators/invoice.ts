@@ -132,9 +132,10 @@ export const saveDraftInvoiceInputSchema = z
       .min(1, "El identificador de factura no puede estar vacío.")
       .optional(),
     branchId: z
-      .string({ error: "Selecciona un Punto de Venta destino." })
+      .string()
       .trim()
-      .min(1, "Selecciona un Punto de Venta destino."),
+      .optional()
+      .default(""),
     items: z
       .array(draftInvoiceLineInputSchema)
       .max(

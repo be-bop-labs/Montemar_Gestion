@@ -16,6 +16,7 @@ import type { Branch } from "@/types/branch";
 interface BranchManagerModalProps {
   manager: UserProfile | null;
   branches: Branch[];
+  preselectedBranchId?: string | null;
   onClose: () => void;
   onSaved: () => Promise<void>;
 }
@@ -23,25 +24,35 @@ interface BranchManagerModalProps {
 export function BranchManagerModal({
   manager,
   branches,
+  preselectedBranchId = null,
   onClose,
   onSaved,
 }: BranchManagerModalProps) {
-  const defaultBranchId =
-    manager?.branchId ??
-    branches.find((b) => b.active)?.id ??
-    branches[0]?.id ??
-    "";
+  const isEditing = manager !== null;
+  const managerHasValidBranch =
+    manager?.branchId !== null &&
+    manager?.branchId !== undefined &&
+    branches.some((b) => b.id === manager.branchId);
+
+  const defaultBranchId = isEditing
+    ? managerHasValidBranch
+      ? (manager?.branchId ?? "")
+      : ""
+    : (preselectedBranchId ??
+      branches.find((b) => b.active)?.id ??
+      branches[0]?.id ??
+      "");
 
   const [displayName, setDisplayName] = useState(manager?.displayName ?? "");
   const [email, setEmail] = useState(manager?.email ?? "");
   const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
   const [branchId, setBranchId] = useState(defaultBranchId);
-  const [active, setActive] = useState(manager?.active ?? true);
+  const [active, setActive] = useState(
+    isEditing ? (managerHasValidBranch ? (manager?.active ?? true) : false) : true,
+  );
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
-
-  const isEditing = manager !== null;
 
   useEffect(() => {
     function onKeyDown(e: KeyboardEvent) {
@@ -60,7 +71,7 @@ export function BranchManagerModal({
       if (isEditing && manager) {
         const parsed = updateBranchManagerSchema.safeParse({
           displayName,
-          branchId,
+          branchId: branchId.trim().length > 0 ? branchId : null,
           active,
         });
         if (!parsed.success) {
@@ -114,7 +125,7 @@ export function BranchManagerModal({
             id="manager-modal-title"
             className="font-display text-xl font-semibold text-text-primary"
           >
-            {isEditing ? "Editar encargado" : "Nuevo encargado PDV"}
+            {isEditing ? "Editar encargado" : "Nuevo encargado de PDV"}
           </h2>
           <button
             type="button"
@@ -174,7 +185,7 @@ export function BranchManagerModal({
               disabled={saving || isEditing}
               value={email}
               onChange={(e) => setEmail(e.target.value)}
-              placeholder="sucursal@montemarparfums.com"
+              placeholder="pdv@montemarparfums.com"
               className="mt-1.5 min-h-11 w-full rounded-lg border border-border-subtle bg-surface px-3.5 text-sm text-text-primary focus:border-brand-primary focus:outline-none disabled:bg-surface-muted disabled:text-text-secondary"
             />
           </div>
@@ -226,21 +237,35 @@ export function BranchManagerModal({
             </label>
             <select
               id="manager-branch"
-              required
+              required={!isEditing || active}
               disabled={saving || branches.length === 0}
               value={branchId}
-              onChange={(e) => setBranchId(e.target.value)}
+              onChange={(e) => {
+                const next = e.target.value;
+                setBranchId(next);
+                if (isEditing && next.length > 0 && !branchId) {
+                  setActive(true);
+                }
+                if (next.length === 0) {
+                  setActive(false);
+                }
+              }}
               className="mt-1.5 min-h-11 w-full rounded-lg border border-border-subtle bg-surface px-3.5 text-sm text-text-primary focus:border-brand-primary focus:outline-none"
             >
               {branches.length === 0 ? (
-                <option value="">Crea primero una sucursal</option>
+                <option value="">Crea primero un Punto de Venta</option>
               ) : (
-                branches.map((branch) => (
-                  <option key={branch.id} value={branch.id}>
-                    {branch.name} ({branch.code})
-                    {branch.active ? "" : " — Inactiva"}
-                  </option>
-                ))
+                <>
+                  {isEditing && (
+                    <option value="">Sin Punto de Venta asignado</option>
+                  )}
+                  {branches.map((branch) => (
+                    <option key={branch.id} value={branch.id}>
+                      {branch.name} ({branch.code})
+                      {branch.active ? "" : " — Inactivo"}
+                    </option>
+                  ))}
+                </>
               )}
             </select>
           </div>
@@ -250,11 +275,18 @@ export function BranchManagerModal({
               <input
                 type="checkbox"
                 checked={active}
-                disabled={saving}
+                disabled={saving || branchId.length === 0}
                 onChange={(e) => setActive(e.target.checked)}
                 className="h-4 w-4 rounded border-border-subtle accent-brand-primary"
               />
-              <span>Acceso activo</span>
+              <span>
+                Acceso activo
+                {branchId.length === 0 && (
+                  <span className="ml-1.5 text-xs text-text-secondary">
+                    (asigna un Punto de Venta para activar)
+                  </span>
+                )}
+              </span>
             </label>
           )}
 
@@ -269,7 +301,7 @@ export function BranchManagerModal({
             </button>
             <button
               type="submit"
-              disabled={saving || branches.length === 0}
+              disabled={saving || (!isEditing && branches.length === 0)}
               className="inline-flex min-h-11 items-center gap-2 rounded-lg bg-brand-primary px-4 text-sm font-medium text-white hover:bg-brand-primary-hover disabled:opacity-60"
             >
               {saving && (

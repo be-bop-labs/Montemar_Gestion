@@ -31,6 +31,11 @@ import {
   formatInvoiceDate,
   type InvoiceStatusFilter,
 } from "@/lib/invoices/invoice-ui-helpers";
+import {
+  clearActiveInvoiceBackup,
+  readActiveInvoiceBackup,
+  type ActiveInvoiceLocalBackup,
+} from "@/lib/invoices/draft-local-backup";
 import { formatReturnCode } from "@/lib/returns/return-domain";
 import { listBranches } from "@/services/branches.service";
 import { listAdminInventory } from "@/services/inventory.service";
@@ -86,6 +91,9 @@ export default function AdminFacturasPage() {
   // Modo de vista: historial vs. generador
   const [builderOpen, setBuilderOpen] = useState(false);
   const [editingDraft, setEditingDraft] = useState<Invoice | null>(null);
+  const [restoredBackup, setRestoredBackup] =
+    useState<ActiveInvoiceLocalBackup | null>(null);
+  const [backupTick, setBackupTick] = useState(0);
   const [directReturnModalOpen, setDirectReturnModalOpen] = useState(false);
 
   // Modales operativos
@@ -161,6 +169,34 @@ export default function AdminFacturasPage() {
     };
   }, []);
 
+  const refreshInventoryOnly = useCallback(async () => {
+    const freshInventory = await listAdminInventory();
+    setInventoryRecords(freshInventory);
+    return freshInventory;
+  }, []);
+
+  const availableBackup = useMemo(() => {
+    void backupTick;
+    if (!actorUid || builderOpen) return null;
+    return readActiveInvoiceBackup(actorUid);
+  }, [actorUid, backupTick, builderOpen]);
+
+  const branchFilterOptions = useMemo(() => {
+    const map = new Map<string, string>();
+    for (const branch of branches) {
+      map.set(branch.id, branch.name);
+    }
+    for (const rec of records) {
+      const id = rec.invoice.branchId;
+      if (id && !map.has(id)) {
+        map.set(
+          id,
+          `${rec.invoice.branchName || "Punto de Venta"} (Eliminado)`,
+        );
+      }
+    }
+    return Array.from(map.entries()).map(([id, label]) => ({ id, label }));
+  }, [branches, records]);
   const statusCounts = useMemo(
     () => countInvoicesByEffectiveStatus(records),
     [records],
@@ -189,14 +225,33 @@ export default function AdminFacturasPage() {
 
   function openNewInvoice() {
     setEditingDraft(null);
+    setRestoredBackup(null);
     setBanner(null);
     setBuilderOpen(true);
   }
 
   function openEditDraft(invoice: Invoice) {
     setEditingDraft(invoice);
+    setRestoredBackup(null);
     setBanner(null);
     setBuilderOpen(true);
+  }
+
+  function handleResumeLocalBackup() {
+    if (!availableBackup) return;
+    const matchedDraft = availableBackup.invoiceId
+      ? (records.find((r) => r.invoice.id === availableBackup.invoiceId)
+          ?.invoice ?? null)
+      : null;
+    setEditingDraft(matchedDraft);
+    setRestoredBackup(availableBackup);
+    setBanner(null);
+    setBuilderOpen(true);
+  }
+
+  function handleDiscardLocalBackup() {
+    clearActiveInvoiceBackup(actorUid);
+    setBackupTick((prev) => prev + 1);
   }
 
   async function handleDraftSaved() {
@@ -283,25 +338,32 @@ export default function AdminFacturasPage() {
       <AdminShell>
         {builderOpen ? (
           <InvoiceBuilder
-            key={editingDraft?.id ?? "new-invoice"}
+            key={
+              restoredBackup
+                ? `backup-${restoredBackup.savedAtIso}`
+                : (editingDraft?.id ?? "new-invoice")
+            }
             initialDraft={editingDraft}
+            restoredBackup={restoredBackup}
             branches={branches}
             inventoryRecords={inventoryRecords}
             actorUid={actorUid}
             onCancel={() => {
               setBuilderOpen(false);
               setEditingDraft(null);
+              setRestoredBackup(null);
             }}
             onDraftSaved={handleDraftSaved}
             onDraftDeleted={handleDraftDeletedFromBuilder}
             onEmitted={handleInvoiceEmitted}
+            onInventoryMutated={refreshInventoryOnly}
           />
         ) : (
           <div>
             {/* Encabezado limpio (cero subtítulos redundantes — RN-10) */}
             <div className="flex flex-wrap items-center justify-between gap-3">
               <h1 className="font-display text-2xl font-semibold tracking-[-0.01em] text-text-primary sm:text-[28px]">
-                Facturas
+                Facturación
               </h1>
 
               <div className="flex flex-wrap items-center gap-2.5">
@@ -384,6 +446,39 @@ export default function AdminFacturasPage() {
                 </button>
               </div>
             </div>
+
+            {/* Aviso de recuperación automática de factura en curso (b.3) */}
+            {availableBackup && (
+              <div
+                role="status"
+                className="mt-5 flex flex-wrap items-center justify-between gap-3 rounded-lg border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900"
+              >
+                <span>
+                  Tienes una factura sin guardar respaldada automáticamente (
+                  {availableBackup.rows.length}{" "}
+                  {availableBackup.rows.length === 1
+                    ? "referencia"
+                    : "referencias"}
+                  ).
+                </span>
+                <div className="flex items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={handleResumeLocalBackup}
+                    className="min-h-9 rounded-md bg-brand-primary px-3 text-xs font-medium text-white hover:bg-brand-primary-hover"
+                  >
+                    Retomar factura
+                  </button>
+                  <button
+                    type="button"
+                    onClick={handleDiscardLocalBackup}
+                    className="min-h-9 rounded-md border border-amber-300 bg-white px-3 text-xs font-medium text-amber-900 hover:bg-amber-100/60"
+                  >
+                    Descartar
+                  </button>
+                </div>
+              </div>
+            )}
 
             {/* Banner discreto de confirmación */}
             {banner && (
@@ -521,9 +616,9 @@ export default function AdminFacturasPage() {
                 className="h-11 rounded-lg border border-border-subtle bg-surface px-3.5 text-sm text-text-primary outline-none transition-colors focus:border-brand-primary sm:w-56"
               >
                 <option value="ALL">Todos los PDV</option>
-                {branches.map((branch) => (
-                  <option key={branch.id} value={branch.id}>
-                    {branch.name}
+                {branchFilterOptions.map((opt) => (
+                  <option key={opt.id} value={opt.id}>
+                    {opt.label}
                   </option>
                 ))}
               </select>

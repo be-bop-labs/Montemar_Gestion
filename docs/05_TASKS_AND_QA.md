@@ -42,7 +42,14 @@
 * [x] `T5.1` *(SHOULD — `S1`)* Indicadores visuales limpios de stock bajo en Bodega y PDV.
 * [x] `T5.2` *(SHOULD — `S2`)* Flujo trazable de devolución de mercancía (`PDV → Bodega`).
 * [x] `T5.3` *(SHOULD — `S3`)* Exportación a Excel sanitizada del resumen financiero por sucursal y período.
-* [/] `T5.4` Ejecutar auditoría completa de `docs/04_SECURITY_PROTOCOL.md` (Gate 5), pruebas E2E visuales en escritorio y móvil (`QA-09`) y despliegue a Staging (`montemar-staging`) para UAT. *(Auditoría Gate 5 y `QA-09` completadas en verde; pendiente crear/asociar proyecto aislado `montemar-staging` para ejecutar el despliegue a Staging).*
+* [x] `T5.4` Ejecutar auditoría completa de `docs/04_SECURITY_PROTOCOL.md` (Gate 5), pruebas E2E visuales en escritorio y móvil (`QA-09`) y despliegue a Staging (`montemar-staging`) para UAT. *(Completada: Gate 5 `8/8`, `QA-09` en verde y Staging desplegado y verificado en `https://montemar-staging.web.app`).*
+
+### Hito 6 — Iteración UAT v1.1: Identidad, Facturación Ágil y Gestión de Puntos de Venta
+* [x] `T6.1` Actualizar activos de marca (`MONTEMAR / PARFUMS` 2 líneas, `be-bop | LABS` claro/oscuro), orden y nombres del panel lateral (`Resumen`, `Facturación`, `Inventario`, `Puntos de Venta`, `Catálogo`) y encabezado/pie del Catálogo Público.
+* [x] `T6.2` Actualizar `firestore.rules`, validadores `Zod` y servicios para soportar borradores sin PDV inicial, encargados desasignados inactivos (`branchId: null, active: false`) y eliminación segura de Puntos de Venta y Encargados (`QA-10`).
+* [x] `T6.3` Implementar barra ágil de captura por teclado en Facturación (Esencias en `kg` por defecto), suma automática de referencias repetidas, ordenamiento `último → primero` por defecto y selector de PDV sobre el Resumen (`QA-11`).
+* [x] `T6.4` Implementar alta exprés de producto / ingreso rápido de stock desde Facturación y protección combinada de borradores en curso (confirmación al cambiar de módulo + respaldo local automático).
+* [x] `T6.5` Rediseñar módulo de `Puntos de Venta` y `Encargados` con tarjetas integradas por PDV, asignación directa y modales de eliminación segura (`QA-12`).
 
 ---
 
@@ -59,13 +66,16 @@
 | `QA-07` | Optimización Media (`RN-08`) | Carga de PNG sin fondo de `2400×2400` y archivo no imagen (`.exe`/`.svg`) | PNG se convierte a WebP `<= 800×800` preservando transparencia; archivos no permitidos se rechazan | Unit / Integración | `[x]` |
 | `QA-08` | Catálogo PDF y QR (`M7`, `M8`) | Exportación PDF de una sola sección vs. catálogo completo + generación de QR | PDF respeta filtro, mantiene diseño editorial y pesa `< 5 MB`; QR resuelve a URL pública del catálogo | Integración | `[x]` |
 | `QA-09` | Flujo E2E Visual (`RN-10`) | Recorrido completo en escritorio (`1440px`) y móvil (`390px`) en Admin, PDV y Catálogo Público | Sin errores de consola ni red, cero subtextos innecesarios, fidelidad total a `03_DESIGN_SYSTEM.md` | E2E Visual | `[x]` |
+| `QA-10` | Eliminación Segura y Reglas `users` | `branch_manager` desasignado (`branchId: null, active: false`) intenta leer BD o activarse sin PDV; borrador guardado sin `branchId` | `PERMISSION_DENIED` absoluto al encargado inactivo; `admin` guarda borrador sin PDV pero `emitInvoice` exige PDV activo | Reglas BD / Unit | `[x]` |
+| `QA-11` | Suma y Orden en Facturación (`RN-02`) | Ingreso repetido de Esencia (`1 kg` + `500 g`) con precio editado y alternancia de orden visual `newest`/`oldest` | Consolida `1.5 kg` exactos (`1500 g`) preservando precio editado; exportación respeta orden cronológico `1..N` | Unit (Vitest) | `[x]` |
+| `QA-12` | Compilación y Regresión v1.1 | Suite completa `tsc`, `eslint`, `vitest` y `next build` estático tras rediseño de Facturación y Puntos de Venta | `0` errores de tipos/linter, todas las suites en verde y exportación estática exitosa | CI / Build | `[x]` |
 
 ---
 
 ## 3. Checklist de Pruebas de Aceptación del Cliente (UAT en Staging — Fase 6)
 
-* **URL Staging:** `<!-- https://montemar-staging.web.app -->`
-* **Fecha de envío al cliente:** `<!-- YYYY-MM-DD -->`
+* **URL Staging:** `https://bebop-montemar-staging.web.app`
+* **Última actualización Staging UAT:** `2026-12-17` (Hito 6 — v1.1)
 
 | # | Flujo a Validar por Montemar Parfums | Resultado | Observaciones (Bug vs. Mejora v1.1) |
 | :-: | :--- | :---: | :--- |
@@ -75,5 +85,8 @@
 | 4 | Consulta de totales de mercancía y valores USD acumulados por Punto de Venta | `[ ]` | |
 | 5 | Catálogo Digital público en celular (4 secciones, búsqueda, WhatsApp, sin carrito) | `[ ]` | |
 | 6 | Descarga de Catálogo PDF por sección (estética y peso liviano) y escaneo del Código QR | `[ ]` | |
+| 7 | *(v1.1)* Identidad lateral (`MONTEMAR / PARFUMS`, orden módulos, sello `be-bop \| LABS`) y logo visible en Catálogo Público | `[ ]` | |
+| 8 | *(v1.1)* Facturación ágil por teclado (`kg` por defecto en esencias), suma de repetidos, orden últimos-primero, alta/stock exprés y protección de borrador | `[ ]` | |
+| 9 | *(v1.1)* Tarjetas integradas de Puntos de Venta y Encargados + eliminación segura sin afectar registros históricos | `[ ]` | |
 
 * **Aprobación UAT del cliente:** _____________________ · **Fecha:** _____________________

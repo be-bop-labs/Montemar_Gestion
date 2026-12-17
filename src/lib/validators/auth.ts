@@ -19,15 +19,22 @@ export const userProfileDocSchema = z
     email: z.string().trim().email(),
     displayName: z.string().trim().min(1).default("Usuario"),
     role: z.enum(["admin", "branch_manager"]),
-    branchId: z.string().trim().min(1).nullable().optional().default(null),
+    branchId: z
+      .string()
+      .trim()
+      .nullable()
+      .optional()
+      .default(null)
+      .transform((val) => (val && val.length > 0 ? val : null)),
     active: z.boolean(),
   })
   .superRefine((data, ctx) => {
-    if (data.role === "branch_manager" && !data.branchId) {
+    if (data.role === "branch_manager" && data.active && !data.branchId) {
       ctx.addIssue({
         code: "custom",
         path: ["branchId"],
-        message: "Un encargado de PDV debe tener una sucursal asignada.",
+        message:
+          "Un encargado de PDV activo debe tener un Punto de Venta asignado.",
       });
     }
   });
@@ -55,16 +62,33 @@ export type CreateBranchManagerInput = z.infer<
   typeof createBranchManagerSchema
 >;
 
-export const updateBranchManagerSchema = z.object({
-  displayName: z
-    .string()
-    .trim()
-    .min(2, "El nombre debe tener al menos 2 caracteres.")
-    .max(80, "El nombre es demasiado largo."),
-  branchId: z.string().trim().min(1, "Selecciona un Punto de Venta."),
-  active: z.boolean(),
-});
+export const updateBranchManagerSchema = z
+  .object({
+    displayName: z
+      .string()
+      .trim()
+      .min(2, "El nombre debe tener al menos 2 caracteres.")
+      .max(80, "El nombre es demasiado largo."),
+    branchId: z
+      .string()
+      .trim()
+      .nullable()
+      .optional()
+      .default(null)
+      .transform((val) => (val && val.length > 0 ? val : null)),
+    active: z.boolean(),
+  })
+  .superRefine((data, ctx) => {
+    if (data.active && !data.branchId) {
+      ctx.addIssue({
+        code: "custom",
+        path: ["branchId"],
+        message:
+          "Selecciona un Punto de Venta antes de activar al encargado.",
+      });
+    }
+  });
 
-export type UpdateBranchManagerInput = z.infer<
+export type UpdateBranchManagerInput = z.input<
   typeof updateBranchManagerSchema
 >;

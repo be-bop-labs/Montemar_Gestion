@@ -19,6 +19,7 @@ import type {
 } from "@/types/invoice";
 
 export type InvoiceStatusFilter = "ALL" | EffectiveInvoiceStatus;
+export type DraftLinesSortDirection = "newest" | "oldest";
 
 export interface AdminInvoiceFilterOptions {
   status: InvoiceStatusFilter;
@@ -36,6 +37,7 @@ export interface DraftLineRow {
   inputUnit: InputUnit;
   unitPriceUsdStr: string;
   stockBodegaAvailable: number;
+  entryOrder?: number;
 }
 
 export interface EvaluatedDraftLine {
@@ -60,6 +62,20 @@ export interface DraftEvaluationSummary {
   payloadItems: DraftInvoiceLineInput[];
 }
 
+export interface UpsertDraftLineParams {
+  rows: ReadonlyArray<DraftLineRow>;
+  record: AdminInventoryRecord;
+  inputQtyStr: string;
+  inputUnit: InputUnit;
+}
+
+export interface UpsertDraftLineResult {
+  rows: DraftLineRow[];
+  mode: "added" | "summed";
+  resultingRow: DraftLineRow | null;
+  error: string | null;
+}
+
 function normalizeSearchText(value: string): string {
   return value
     .normalize("NFD")
@@ -68,7 +84,7 @@ function normalizeSearchText(value: string): string {
     .trim();
 }
 
-function formatEditableNumber(value: number): string {
+export function formatEditableNumber(value: number): string {
   if (!Number.isFinite(value)) return "0";
   const rounded = roundUnitCostUsd(value);
   const rounded2 = Math.round(rounded * 100) / 100;
@@ -88,20 +104,38 @@ function parseStrictNonNegativeNumber(raw: string): number | null {
 }
 
 /**
+ * Devuelve la configuración inicial de captura rápida por teclado según el tipo
+ * de producto: Esencias inician en `kg` con `"1"` preseleccionado; productos por
+ * unidad inician en `Und` con `"1"` preseleccionado.
+ */
+export function getDefaultCaptureUnitForUnitType(
+  unitType: UnitType,
+): InputUnit {
+  return unitType === "GRAM" ? "kg" : "Und";
+}
+
+/**
  * Construye una fila editable inicial para el generador a partir de un producto
  * de Bodega + su costo segregado `PRECIO 1`.
  */
 export function createDraftRowFromInventoryRecord(
   record: AdminInventoryRecord,
+  options?: {
+    inputQtyStr?: string;
+    inputUnit?: InputUnit;
+    entryOrder?: number;
+  },
 ): DraftLineRow {
   const { item, cost } = record;
-  const defaultInputUnit: InputUnit = item.unitType === "GRAM" ? "g" : "Und";
+  const defaultInputUnit: InputUnit =
+    options?.inputUnit ?? (item.unitType === "GRAM" ? "g" : "Und");
   const suggestedQty =
-    item.unitType === "GRAM"
+    options?.inputQtyStr ??
+    (item.unitType === "GRAM" && defaultInputUnit === "g"
       ? item.stockBodega > 0 && item.stockBodega < 100
         ? String(item.stockBodega)
         : "100"
-      : "1";
+      : "1");
 
   return {
     itemId: item.id,
@@ -113,6 +147,7 @@ export function createDraftRowFromInventoryRecord(
     inputUnit: defaultInputUnit,
     unitPriceUsdStr: cost ? formatEditableNumber(cost.precio1Usd) : "0.00",
     stockBodegaAvailable: item.stockBodega,
+    entryOrder: options?.entryOrder,
   };
 }
 
@@ -124,7 +159,7 @@ export function createDraftRowsFromInvoice(
   invoice: Invoice,
   inventoryByItemId: ReadonlyMap<string, AdminInventoryRecord>,
 ): DraftLineRow[] {
-  return invoice.items.map((line) => {
+  return invoice.items.map((line, index) => {
     const currentRecord = inventoryByItemId.get(line.itemId);
     const inputQty =
       line.unitType === "GRAM" && line.inputUnit === "kg"
@@ -141,8 +176,141 @@ export function createDraftRowsFromInvoice(
       inputUnit: line.inputUnit,
       unitPriceUsdStr: formatEditableNumber(line.unitPriceUsd),
       stockBodegaAvailable: currentRecord?.item.stockBodega ?? 0,
+      entryOrder: index + 1,
     };
   });
+}
+
+/**
+ * Inserta una nueva línea en el borrador o, si la referencia ya existe en `rows`,
+ * suma de forma exacta en unidades de almacenamiento (`g` o `Und`) la nueva cantidad
+ * respetando la unidad visual y el precio unitario editado de la fila existente.
+ */
+export function upsertOrSumDraftLineRow({
+  rows,
+  record,
+  inputQtyStr,
+  inputUnit,
+}: UpsertDraftLineParams): UpsertDraftLineResult {
+  const parsedQty = parseStrictNonNegativeNumber(inputQtyStr);
+  if (parsedQty === null || parsedQty <= 0) {
+    return {
+      rows: [...rows],
+      mode: "added",
+      resultingRow: null,
+      error: "Ingresa una cantidad mayor a 0.",
+    };
+  }
+
+  let addedStorageQty: number;
+  try {
+    addedStorageQty = toStorageQuantity(
+      parsedQty,
+      inputUnit,
+      record.item.unitType,
+    );
+  } catch (err) {
+    return {
+      rows: [...rows],
+      mode: "added",
+      resultingRow: null,
+      error: err instanceof Error ? err.message : "Cantidad inválida.",
+    };
+  }
+
+  if (addedStorageQty <= 0) {
+    return {
+      rows: [...rows],
+      mode: "added",
+      resultingRow: null,
+      error: "La cantidad convertida debe ser mayor a 0.",
+    };
+  }
+
+  const existingIndex = rows.findIndex((row) => row.itemId === record.item.id);
+  if (existingIndex === -1) {
+    const maxOrder = rows.reduce(
+      (acc, row, idx) => Math.max(acc, row.entryOrder ?? idx + 1),
+      0,
+    );
+    const normalizedInputStr =
+      record.item.unitType === "GRAM" && inputUnit === "kg"
+        ? String(gramsToKg(addedStorageQty))
+        : String(addedStorageQty);
+
+    const newRow = createDraftRowFromInventoryRecord(record, {
+      inputQtyStr: normalizedInputStr,
+      inputUnit,
+      entryOrder: maxOrder + 1,
+    });
+
+    return {
+      rows: [...rows, newRow],
+      mode: "added",
+      resultingRow: newRow,
+      error: null,
+    };
+  }
+
+  const existing = rows[existingIndex]!;
+  let existingStorageQty = 0;
+  const existingParsed = parseStrictNonNegativeNumber(existing.inputQtyStr);
+  if (existingParsed !== null && existingParsed > 0) {
+    try {
+      existingStorageQty = toStorageQuantity(
+        existingParsed,
+        existing.inputUnit,
+        existing.unitType,
+      );
+    } catch {
+      existingStorageQty = 0;
+    }
+  }
+
+  const totalStorageQty = existingStorageQty + addedStorageQty;
+  const nextQtyStr =
+    existing.unitType === "GRAM" && existing.inputUnit === "kg"
+      ? String(gramsToKg(totalStorageQty))
+      : String(totalStorageQty);
+
+  const updatedRow: DraftLineRow = {
+    ...existing,
+    name: getInventoryDisplayName(record.item),
+    inputQtyStr: nextQtyStr,
+    stockBodegaAvailable: record.item.stockBodega,
+  };
+
+  const nextRows = rows.map((row, idx) =>
+    idx === existingIndex ? updatedRow : row,
+  );
+
+  return {
+    rows: nextRows,
+    mode: "summed",
+    resultingRow: updatedRow,
+    error: null,
+  };
+}
+
+/**
+ * Ordena las líneas evaluadas para su visualización en tabla según la preferencia
+ * del usuario (`newest`: del último al primero; `oldest`: del primero al último),
+ * sin alterar el arreglo base cronológico usado al guardar/exportar.
+ */
+export function sortEvaluatedDraftLinesForDisplay(
+  lines: ReadonlyArray<EvaluatedDraftLine>,
+  direction: DraftLinesSortDirection,
+): EvaluatedDraftLine[] {
+  const indexed = lines.map((line, index) => ({
+    line,
+    order: line.row.entryOrder ?? index + 1,
+  }));
+
+  indexed.sort((a, b) =>
+    direction === "newest" ? b.order - a.order : a.order - b.order,
+  );
+
+  return indexed.map((entry) => entry.line);
 }
 
 /**
@@ -282,12 +450,18 @@ export function evaluateDraftLine(row: DraftLineRow): EvaluatedDraftLine {
 }
 
 /**
- * Evalúa todas las líneas de un borrador y calcula el resumen financiero en vivo.
+ * Evalúa todas las líneas de un borrador en su orden cronológico de ingreso (`1..N`)
+ * y calcula el resumen financiero en vivo.
  */
 export function evaluateDraftLines(
   rows: ReadonlyArray<DraftLineRow>,
 ): DraftEvaluationSummary {
-  const lines = rows.map(evaluateDraftLine);
+  const orderedRows = [...rows]
+    .map((row, idx) => ({ row, order: row.entryOrder ?? idx + 1 }))
+    .sort((a, b) => a.order - b.order)
+    .map((entry) => entry.row);
+
+  const lines = orderedRows.map(evaluateDraftLine);
   const validSubtotals: number[] = [];
   const payloadItems: DraftInvoiceLineInput[] = [];
   let validLinesCount = 0;
@@ -310,9 +484,9 @@ export function evaluateDraftLines(
 
   return {
     lines,
-    linesCount: rows.length,
+    linesCount: orderedRows.length,
     validLinesCount,
-    hasInvalidLines: validLinesCount !== rows.length,
+    hasInvalidLines: validLinesCount !== orderedRows.length,
     hasStockShortages: shortageCount > 0,
     shortageCount,
     totalUsd: calculateInvoiceTotalUsd(validSubtotals),
@@ -327,7 +501,7 @@ export function evaluateDraftLines(
 export function searchDispatchableInventory(
   records: ReadonlyArray<AdminInventoryRecord>,
   rawQuery: string,
-  excludedItemIds: ReadonlySet<string>,
+  excludedItemIds: ReadonlySet<string> = new Set(),
   maxResults: number = 10,
 ): AdminInventoryRecord[] {
   const normalizedQuery = normalizeSearchText(rawQuery);

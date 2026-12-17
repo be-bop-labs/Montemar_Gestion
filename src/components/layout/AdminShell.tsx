@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, type ReactNode } from "react";
+import { useState, type MouseEvent, type ReactNode } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
@@ -15,6 +15,10 @@ import {
   X,
 } from "lucide-react";
 import { useAuth } from "@/contexts/AuthContext";
+import {
+  UnsavedChangesProvider,
+  useUnsavedChanges,
+} from "@/contexts/UnsavedChangesContext";
 
 interface NavItem {
   label: string;
@@ -22,23 +26,41 @@ interface NavItem {
   icon: typeof LayoutDashboard;
 }
 
-const ADMIN_NAV_ITEMS: readonly NavItem[] = [
+export const ADMIN_NAV_ITEMS: readonly NavItem[] = [
   { label: "Resumen", href: "/admin", icon: LayoutDashboard },
+  { label: "Facturación", href: "/admin/facturas", icon: FileText },
   { label: "Inventario", href: "/admin/inventario", icon: Package },
-  { label: "Facturas", href: "/admin/facturas", icon: FileText },
   { label: "Puntos de Venta", href: "/admin/sucursales", icon: Store },
-  { label: "Catálogo & QR", href: "/admin/catalogo", icon: BookOpen },
+  { label: "Catálogo", href: "/admin/catalogo", icon: BookOpen },
 ];
 
-export function AdminShell({ children }: { children: ReactNode }) {
+function isPrimaryPlainClick(event: MouseEvent<HTMLAnchorElement>): boolean {
+  return (
+    event.button === 0 &&
+    !event.metaKey &&
+    !event.ctrlKey &&
+    !event.shiftKey &&
+    !event.altKey
+  );
+}
+
+function AdminShellContent({ children }: { children: ReactNode }) {
   const pathname = usePathname();
   const router = useRouter();
   const { profile, signOut } = useAuth();
+  const { hasUnsavedChanges, attemptNavigation } = useUnsavedChanges();
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
 
-  async function handleSignOut() {
+  async function executeSignOut() {
     await signOut();
     router.replace("/login");
+  }
+
+  function handleGuardedSignOut() {
+    setMobileMenuOpen(false);
+    attemptNavigation(() => {
+      void executeSignOut();
+    });
   }
 
   function isItemActive(href: string): boolean {
@@ -48,30 +70,50 @@ export function AdminShell({ children }: { children: ReactNode }) {
     return pathname.startsWith(href);
   }
 
+  function handleNavClick(
+    event: MouseEvent<HTMLAnchorElement>,
+    targetHref: string,
+  ) {
+    setMobileMenuOpen(false);
+    if (isItemActive(targetHref) || !isPrimaryPlainClick(event)) {
+      return;
+    }
+    if (hasUnsavedChanges()) {
+      event.preventDefault();
+      attemptNavigation(() => {
+        router.push(targetHref);
+      });
+    }
+  }
+
   const sidebarContent = (
     <div className="flex h-full flex-col bg-brand-primary text-white">
-      <div className="flex h-20 items-center justify-between border-b border-white/10 px-5">
+      <div className="flex h-20 items-center justify-between border-b border-white/10 px-4">
         <Link
           href="/admin"
-          className="flex items-center gap-3"
-          onClick={() => setMobileMenuOpen(false)}
+          className="flex min-w-0 items-center gap-2.5"
+          onClick={(event) => handleNavClick(event, "/admin")}
         >
           <Image
             src="/brand/logotipo.png"
-            alt="Montemar Parfums"
-            width={40}
-            height={40}
-            className="h-9 w-9 object-contain"
+            alt=""
+            width={36}
+            height={36}
+            className="h-8 w-auto shrink-0 object-contain md:h-9"
           />
-          <span className="font-display text-base font-semibold tracking-wide text-brand-accent">
-            Montemar
-          </span>
+          <Image
+            src="/brand/montemar-parfums-vertical.png"
+            alt="Montemar Parfums"
+            width={134}
+            height={36}
+            className="h-8 w-auto object-contain md:h-9"
+          />
         </Link>
         <button
           type="button"
           onClick={() => setMobileMenuOpen(false)}
           aria-label="Cerrar menú"
-          className="flex h-11 w-11 items-center justify-center rounded-lg text-white/80 hover:bg-white/10 hover:text-white md:hidden"
+          className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg text-white/80 hover:bg-white/10 hover:text-white md:hidden"
         >
           <X className="h-5 w-5" aria-hidden="true" />
         </button>
@@ -85,7 +127,7 @@ export function AdminShell({ children }: { children: ReactNode }) {
             <Link
               key={item.href}
               href={item.href}
-              onClick={() => setMobileMenuOpen(false)}
+              onClick={(event) => handleNavClick(event, item.href)}
               className={`flex min-h-11 items-center gap-3 rounded-lg px-3.5 py-2.5 text-sm font-medium transition-colors ${
                 active
                   ? "bg-white/12 text-white"
@@ -112,12 +154,36 @@ export function AdminShell({ children }: { children: ReactNode }) {
         )}
         <button
           type="button"
-          onClick={handleSignOut}
+          onClick={handleGuardedSignOut}
           className="flex min-h-11 w-full items-center gap-3 rounded-lg px-3.5 py-2.5 text-sm font-medium text-white/80 transition-colors hover:bg-white/10 hover:text-white"
         >
-          <LogOut className="h-4 w-4 shrink-0 text-brand-accent" aria-hidden="true" />
+          <LogOut
+            className="h-4 w-4 shrink-0 text-brand-accent"
+            aria-hidden="true"
+          />
           <span>Cerrar sesión</span>
         </button>
+
+        <div className="mt-2.5 border-t border-white/8 px-3.5 pt-2.5">
+          <a
+            href="https://beboplabs.co"
+            target="_blank"
+            rel="noopener noreferrer"
+            aria-label="Desarrollado por be-bop Labs"
+            className="inline-flex items-center gap-2 opacity-65 transition-opacity hover:opacity-95"
+          >
+            <span className="text-[10px] tracking-wide text-white/70">
+              Por
+            </span>
+            <Image
+              src="/brand/bebop-labs-dark.png"
+              alt="be-bop Labs"
+              width={86}
+              height={24}
+              className="h-4 w-auto object-contain"
+            />
+          </a>
+        </div>
       </div>
     </div>
   );
@@ -157,18 +223,22 @@ export function AdminShell({ children }: { children: ReactNode }) {
           <div className="flex items-center gap-2">
             <Image
               src="/brand/logotipo.png"
-              alt="Montemar Parfums"
+              alt=""
               width={28}
               height={28}
-              className="h-7 w-7 object-contain"
+              className="h-7 w-auto object-contain"
             />
-            <span className="font-display text-sm font-semibold text-brand-accent">
-              Montemar
-            </span>
+            <Image
+              src="/brand/montemar-parfums-vertical.png"
+              alt="Montemar Parfums"
+              width={104}
+              height={28}
+              className="h-7 w-auto object-contain"
+            />
           </div>
           <button
             type="button"
-            onClick={handleSignOut}
+            onClick={handleGuardedSignOut}
             aria-label="Cerrar sesión"
             className="flex h-11 w-11 items-center justify-center rounded-lg text-white/85 hover:bg-white/10"
           >
@@ -181,5 +251,13 @@ export function AdminShell({ children }: { children: ReactNode }) {
         </main>
       </div>
     </div>
+  );
+}
+
+export function AdminShell({ children }: { children: ReactNode }) {
+  return (
+    <UnsavedChangesProvider>
+      <AdminShellContent>{children}</AdminShellContent>
+    </UnsavedChangesProvider>
   );
 }

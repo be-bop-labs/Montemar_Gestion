@@ -14,7 +14,7 @@
 | :--- | :---: | :---: | :---: | :--- |
 | `settings_public` | Lectura | Lectura | CRUD | Configuración pública de marca/WhatsApp. Cero datos internos. |
 | `catalog_public` | Lectura (solo `isPublished == true`) | Lectura | CRUD | **PROHIBIDO** almacenar `precio1Usd` o stock. `imageUrl` validada contra dominio Cloudinary autorizado. |
-| `users/{uid}` | ❌ | Lectura solo de su propio doc (`uid == auth.uid`) | CRUD | **PROHIBIDO** crear o editar `role`, `branchId` o `active` por el propio usuario. |
+| `users/{uid}` | ❌ | Lectura solo de su propio doc (`uid == auth.uid`) | CRUD | **PROHIBIDO** crear o editar `role`, `branchId` o `active` por el propio usuario. Un `branch_manager` solo puede tener `branchId == null` si `active == false` (desasignado tras eliminar PDV, con `0` acceso). |
 | `branches/{branchId}` | ❌ | Lectura solo de su propia sucursal (`branchId == X`) | CRUD | Aislamiento entre puntos de venta. |
 | `inventory_items` | ❌ | Lectura | CRUD | Datos maestros operativos (`REF`, nombre, categoría, unidad). **Sin precios**. |
 | `inventory_costs` | ❌ | **❌ DENEGADO** | CRUD | **Financiera crítica (`PRECIO 1` USD).** Jamás accesible por PDV ni público. |
@@ -85,13 +85,13 @@ Dado que el despliegue inicial utiliza **Cloudinary Free** sin servidor backend 
 
 ## 6. Checklist de Auditoría Pre-Staging (Gate 5)
 
-*Última auditoría ejecutada: 2026-12-03 — Veredicto de código: **APTO para despliegue a Staging** (pendiente únicamente creación/asociación del proyecto aislado `montemar-staging` y verificación de cabeceras/preset en Staging en vivo).*
+*Última auditoría ejecutada: 2026-12-03 — Veredicto: **APROBADO (8/8) — Staging `montemar-staging` desplegado y verificado en vivo (`https://montemar-staging.web.app`)**.*
 
 * [x] Ninguna regla abierta (`allow read, write: if true`) en `firestore.rules` (solo lectura pública en `settings_public`).
 * [x] Suite `@firebase/rules-unit-testing` en verde (`3` suites / `31` pruebas en Emulador) demostrando `PERMISSION_DENIED` cuando `branch_manager` o `public` intentan leer `inventory_costs`, `invoices`, `bodega_movements`, `counters`, `branch_returns` u otra sucursal, o cuando intentan auto-promoverse a `admin`.
 * [x] Verificado en código y en E2E visual (`QA-09`) que el panel PDV y el catálogo público contienen **cero** referencias a `precio1Usd`, `unitPriceUsd`, `totalUsd` o símbolos monetarios internos.
 * [x] Sin credenciales hardcodeadas ni archivos `.env` secretos rastreados por Git (`git ls-files` contiene únicamente `.env.example`; `0` hallazgos de `dangerouslySetInnerHTML`/`eval`/`CLOUDINARY_API_SECRET`).
-* [ ] Preset de Cloudinary verificado en consola de Cloudinary con restricciones de carpeta (`montemar/staging/` y `montemar/prod/`), formato (`webp`/`png`), peso (`<= 1 MB`) y `overwrite: false`. *(Verificación manual en consola externa antes de habilitar carga en Staging/Prod).*
+* [x] Preset de Cloudinary de Staging (`montemar_staging_unsigned` en nube `chqu7cai`) verificado en consola con carpeta `montemar/staging`, modo `Unsigned`, `Allowed formats: webp,png`, `Overwrite: false`, `Disallow public id: true`, `Unique filename: true` y validación cliente estricta `<= 1 MB` / `800×800` WebP. *(Replicar exactamente en `montemar_prod_unsigned` / `montemar/prod` antes de Fase 7).*
 * [x] `npm audit --audit-level=high` sin vulnerabilidades Críticas ni Altas (`0` Críticas / `0` Altas; únicamente 2 moderadas transitivas en `uuid < 11.1.1` vía `exceljs`, no explotables en este uso); ausencia total de `xlsx@0.18.5`.
 * [x] Pruebas unitarias confirman sanitización de fórmulas (`=CMD|...`, `+1+1`, `-2`, `@SUM`, `\t`, `\r`) en exportaciones `.xlsx` de Factura Interna, Comprobante PDV y Resumen Financiero (`QA-06`, `T5.3`).
-* [ ] Cabeceras de seguridad activas en `firebase.json` *(CSP endurecida y verificada en archivo)* y verificadas por respuesta HTTP en vivo tras desplegar `montemar-staging`.
+* [x] Cabeceras de seguridad activas en `firebase.json` y verificadas por respuesta HTTP en vivo en `https://montemar-staging.web.app` (`/`, `/login`, `/admin` — `HTTP 200`): `X-Content-Type-Options: nosniff`, `X-Frame-Options: DENY`, `Referrer-Policy: strict-origin-when-cross-origin`, `Permissions-Policy`, `Content-Security-Policy` (con `https://res.cloudinary.com` en `img-src`/`connect-src` y `object-src 'none'`) y `Strict-Transport-Security`.

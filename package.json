@@ -12,7 +12,8 @@
     "test:rules": "firebase emulators:exec --project demo-montemar-local --only firestore,auth \"vitest run --config vitest.rules.config.mts\""
   },
   "overrides": {
-    "@grpc/grpc-js": "^1.14.7"
+    "@grpc/grpc-js": "^1.14.7",
+    "unzipper": "^0.12.5"
   },
   "dependencies": {
     "exceljs": "^4.4.0",

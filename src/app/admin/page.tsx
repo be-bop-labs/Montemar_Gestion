@@ -194,11 +194,28 @@ export default function AdminDashboardPage() {
     [inventoryItems],
   );
 
+  const branchFilterOptions = useMemo(() => {
+    const map = new Map<string, string>();
+    for (const branch of branches) {
+      map.set(branch.id, branch.name);
+    }
+    for (const rec of records) {
+      const id = rec.invoice.branchId;
+      if (id && !map.has(id)) {
+        map.set(
+          id,
+          `${rec.invoice.branchName || "Punto de Venta"} (Eliminado)`,
+        );
+      }
+    }
+    return Array.from(map.entries()).map(([id, label]) => ({ id, label }));
+  }, [branches, records]);
+
   const selectedBranchLabel = useMemo(() => {
     if (branchFilter === "ALL") return "Todos los PDV";
-    const found = branches.find((b) => b.id === branchFilter);
-    return found ? found.name : "PDV seleccionado";
-  }, [branchFilter, branches]);
+    const found = branchFilterOptions.find((b) => b.id === branchFilter);
+    return found ? found.label : "PDV seleccionado";
+  }, [branchFilter, branchFilterOptions]);
 
   const canExportExcel =
     !loading &&
@@ -378,9 +395,9 @@ export default function AdminDashboardPage() {
                 className="mt-1 h-11 w-full rounded-lg border border-border-subtle bg-surface px-3 text-sm text-text-primary outline-none transition-colors focus:border-brand-primary"
               >
                 <option value="ALL">Todos los PDV</option>
-                {branches.map((branch) => (
-                  <option key={branch.id} value={branch.id}>
-                    {branch.name}
+                {branchFilterOptions.map((opt) => (
+                  <option key={opt.id} value={opt.id}>
+                    {opt.label}
                   </option>
                 ))}
               </select>

@@ -123,7 +123,7 @@ export function BranchFormModal({
               disabled={saving}
               value={name}
               onChange={(e) => setName(e.target.value)}
-              placeholder="Ej. Sucursal Centro"
+              placeholder="Ej. Punto Boulevard"
               className="mt-1.5 min-h-11 w-full rounded-lg border border-border-subtle bg-surface px-3.5 text-sm text-text-primary focus:border-brand-primary focus:outline-none"
             />
           </div>
@@ -193,7 +193,7 @@ export function BranchFormModal({
               onChange={(e) => setActive(e.target.checked)}
               className="h-4 w-4 rounded border-border-subtle accent-brand-primary"
             />
-            <span>Sucursal activa</span>
+            <span>Punto de Venta activo</span>
           </label>
 
           <div className="flex items-center justify-end gap-3 pt-2">

@@ -67,3 +67,8 @@ desktop.ini
 # Insumos pesados o datos financieros sensibles del cliente (permanecen solo en local)
 Referencias/03_Datos_y_Plantillas/*.pdf
 Referencias/03_Datos_y_Plantillas/*.xlsx
+
+# Accesos directos locales de Google Drive (evita filtrar email personal)
+*.gdoc
+*.gsheet
+*.gslides

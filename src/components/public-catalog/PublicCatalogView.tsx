@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
+import Image from "next/image";
 import {
   AlertCircle,
   RefreshCw,
@@ -380,11 +381,33 @@ export function PublicCatalogView() {
 
       {/* Pie sobrio de marca — cero accesos internos */}
       <footer className="mt-12 border-t border-border-subtle bg-surface/60">
-        <div className="mx-auto flex max-w-6xl items-center justify-between px-4 py-6 text-xs text-text-secondary sm:px-6">
-          <span className="font-display text-sm font-semibold text-brand-primary">
-            {settings.companyName}
-          </span>
-          <span>Catálogo digital</span>
+        <div className="mx-auto flex max-w-6xl flex-col items-center justify-between gap-3 px-4 py-6 text-xs text-text-secondary sm:flex-row sm:px-6">
+          <div className="flex items-center gap-2">
+            <span className="font-display text-sm font-semibold text-brand-primary">
+              {settings.companyName}
+            </span>
+            <span className="text-border-subtle">·</span>
+            <span>Catálogo digital</span>
+          </div>
+
+          <a
+            href="https://beboplabs.co"
+            target="_blank"
+            rel="noopener noreferrer"
+            aria-label="Desarrollado por be-bop Labs"
+            className="inline-flex items-center gap-2 opacity-75 transition-opacity hover:opacity-100"
+          >
+            <span className="text-[11px] text-text-secondary">
+              Desarrollado por
+            </span>
+            <Image
+              src="/brand/bebop-labs.png"
+              alt="be-bop Labs"
+              width={86}
+              height={24}
+              className="h-4 w-auto object-contain"
+            />
+          </a>
         </div>
       </footer>
 
