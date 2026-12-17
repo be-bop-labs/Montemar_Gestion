@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState, type FormEvent } from "react";
-import { AlertCircle, Loader2, X } from "lucide-react";
+import { AlertCircle, Loader2, Trash2, X } from "lucide-react";
 import { branchInputSchema } from "@/lib/validators/branch";
 import { createBranch, updateBranch } from "@/services/branches.service";
 import type { Branch } from "@/types/branch";
@@ -10,12 +10,14 @@ interface BranchFormModalProps {
   branch: Branch | null;
   onClose: () => void;
   onSaved: () => Promise<void>;
+  onRequestDelete?: (branch: Branch) => void;
 }
 
 export function BranchFormModal({
   branch,
   onClose,
   onSaved,
+  onRequestDelete,
 }: BranchFormModalProps) {
   const [name, setName] = useState(branch?.name ?? "");
   const [code, setCode] = useState(branch?.code ?? "");
@@ -76,20 +78,36 @@ export function BranchFormModal({
       aria-modal="true"
       aria-labelledby="branch-modal-title"
     >
-      <div className="w-full max-w-md rounded-xl border border-border-subtle bg-surface p-6">
-        <div className="flex items-center justify-between gap-4">
-          <h2
-            id="branch-modal-title"
-            className="font-display text-xl font-semibold text-text-primary"
-          >
-            {branch ? "Editar Punto de Venta" : "Nuevo Punto de Venta"}
-          </h2>
+      <div className="max-h-[90vh] w-full max-w-md overflow-y-auto rounded-xl border border-border-subtle bg-surface p-5 sm:p-6">
+        <div className="flex items-start justify-between gap-3">
+          <div className="min-w-0">
+            <h2
+              id="branch-modal-title"
+              className="truncate font-display text-xl font-semibold text-text-primary"
+            >
+              {branch ? branch.name : "Nuevo Punto de Venta"}
+            </h2>
+            {branch && (
+              <div className="mt-1 flex flex-wrap items-center gap-2 text-xs text-text-secondary">
+                <span className="tabular-nums font-medium">{branch.code}</span>
+                <span
+                  className={`inline-flex items-center rounded-full border px-2 py-0.5 text-[11px] font-medium ${
+                    active
+                      ? "border-emerald-200 bg-emerald-50 text-emerald-700"
+                      : "border-rose-200 bg-rose-50 text-rose-700"
+                  }`}
+                >
+                  {active ? "Activo" : "Inactivo"}
+                </span>
+              </div>
+            )}
+          </div>
           <button
             type="button"
             onClick={onClose}
             disabled={saving}
             aria-label="Cerrar"
-            className="flex h-11 w-11 items-center justify-center rounded-lg text-text-secondary hover:bg-surface-muted hover:text-text-primary"
+            className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg text-text-secondary hover:bg-surface-muted hover:text-text-primary"
           >
             <X className="h-4 w-4" aria-hidden="true" />
           </button>
@@ -185,36 +203,60 @@ export function BranchFormModal({
             />
           </div>
 
-          <label className="flex min-h-11 cursor-pointer items-center gap-3 text-sm text-text-primary">
+          <label className="flex min-h-12 cursor-pointer items-center justify-between gap-3 rounded-lg border border-border-subtle bg-canvas/60 px-4 py-2.5 text-sm text-text-primary">
+            <div>
+              <span className="font-medium">Punto de Venta activo</span>
+              <p className="text-xs text-text-secondary">
+                Disponible como destino en facturación y despachos
+              </p>
+            </div>
             <input
               type="checkbox"
               checked={active}
               disabled={saving}
               onChange={(e) => setActive(e.target.checked)}
-              className="h-4 w-4 rounded border-border-subtle accent-brand-primary"
+              className="h-4 w-4 shrink-0 rounded border-border-subtle accent-brand-primary"
             />
-            <span>Punto de Venta activo</span>
           </label>
 
-          <div className="flex items-center justify-end gap-3 pt-2">
-            <button
-              type="button"
-              onClick={onClose}
-              disabled={saving}
-              className="min-h-11 rounded-lg border border-border-subtle bg-surface px-4 text-sm font-medium text-text-primary hover:bg-surface-muted"
-            >
-              Cancelar
-            </button>
-            <button
-              type="submit"
-              disabled={saving}
-              className="inline-flex min-h-11 items-center gap-2 rounded-lg bg-brand-primary px-4 text-sm font-medium text-white hover:bg-brand-primary-hover disabled:opacity-60"
-            >
-              {saving && (
-                <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
-              )}
-              {branch ? "Guardar cambios" : "Crear PDV"}
-            </button>
+          <div className="flex flex-wrap items-center justify-between gap-2.5 border-t border-border-subtle pt-4">
+            {branch && onRequestDelete ? (
+              <button
+                type="button"
+                disabled={saving}
+                onClick={() => onRequestDelete(branch)}
+                className="inline-flex min-h-10 items-center gap-1.5 rounded-lg px-2.5 text-sm font-medium text-rose-700 transition-colors hover:bg-rose-50 disabled:opacity-50"
+              >
+                <Trash2 className="h-4 w-4" aria-hidden="true" />
+                <span>Eliminar PDV</span>
+              </button>
+            ) : (
+              <span />
+            )}
+
+            <div className="ml-auto flex items-center gap-2.5">
+              <button
+                type="button"
+                onClick={onClose}
+                disabled={saving}
+                className="min-h-11 rounded-lg border border-border-subtle bg-surface px-4 text-sm font-medium text-text-primary hover:bg-surface-muted"
+              >
+                Cancelar
+              </button>
+              <button
+                type="submit"
+                disabled={saving}
+                className="inline-flex min-h-11 items-center gap-2 rounded-lg bg-brand-primary px-4 text-sm font-medium text-white hover:bg-brand-primary-hover disabled:opacity-60"
+              >
+                {saving && (
+                  <Loader2
+                    className="h-4 w-4 animate-spin"
+                    aria-hidden="true"
+                  />
+                )}
+                {branch ? "Guardar cambios" : "Crear PDV"}
+              </button>
+            </div>
           </div>
         </form>
       </div>

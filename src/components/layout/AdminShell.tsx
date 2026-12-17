@@ -164,23 +164,23 @@ function AdminShellContent({ children }: { children: ReactNode }) {
           <span>Cerrar sesión</span>
         </button>
 
-        <div className="mt-2.5 border-t border-white/8 px-3.5 pt-2.5">
+        <div className="mt-2.5 flex justify-center border-t border-white/10 pt-2.5">
           <a
             href="https://beboplabs.co"
             target="_blank"
             rel="noopener noreferrer"
-            aria-label="Desarrollado por be-bop Labs"
-            className="inline-flex items-center gap-2 opacity-65 transition-opacity hover:opacity-95"
+            aria-label="por be-bop Labs"
+            className="inline-flex min-h-10 items-center justify-center gap-2 rounded-lg px-3 py-1.5 opacity-80 transition-all hover:bg-white/8 hover:opacity-100"
           >
-            <span className="text-[10px] tracking-wide text-white/70">
-              Por
+            <span className="text-xs tracking-wide text-white/75">
+              por
             </span>
             <Image
               src="/brand/bebop-labs-dark.png"
               alt="be-bop Labs"
-              width={86}
-              height={24}
-              className="h-4 w-auto object-contain"
+              width={112}
+              height={32}
+              className="h-[22px] w-auto object-contain"
             />
           </a>
         </div>

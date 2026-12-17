@@ -154,7 +154,7 @@ export function PublicCatalogView() {
 
       <main className="mx-auto w-full max-w-6xl flex-1 px-4 py-6 sm:px-6 sm:py-8">
         {/* Navegación de 4 Secciones — Segmented Control (#F3F1EC) */}
-        <div className="overflow-x-auto pb-1">
+        <div className="no-scrollbar overflow-x-auto pb-1">
           <div
             role="tablist"
             aria-label="Secciones del catálogo"
@@ -394,18 +394,18 @@ export function PublicCatalogView() {
             href="https://beboplabs.co"
             target="_blank"
             rel="noopener noreferrer"
-            aria-label="Desarrollado por be-bop Labs"
-            className="inline-flex items-center gap-2 opacity-75 transition-opacity hover:opacity-100"
+            aria-label="por be-bop Labs"
+            className="inline-flex min-h-10 items-center gap-2 rounded-lg px-2.5 py-1.5 opacity-85 transition-all hover:bg-surface-muted/70 hover:opacity-100"
           >
-            <span className="text-[11px] text-text-secondary">
-              Desarrollado por
+            <span className="text-xs text-text-secondary">
+              por
             </span>
             <Image
               src="/brand/bebop-labs.png"
               alt="be-bop Labs"
-              width={86}
-              height={24}
-              className="h-4 w-auto object-contain"
+              width={112}
+              height={32}
+              className="h-[22px] w-auto object-contain sm:h-6"
             />
           </a>
         </div>

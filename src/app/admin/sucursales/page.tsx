@@ -5,14 +5,13 @@ import {
   AlertCircle,
   AlertTriangle,
   CheckCircle2,
+  ChevronRight,
   MapPin,
-  Pencil,
   Phone,
   Plus,
   RefreshCw,
   Search,
   Store,
-  Trash2,
   UserPlus,
   Users,
   X,
@@ -23,11 +22,8 @@ import { BranchManagerModal } from "@/components/branches/BranchManagerModal";
 import { DeleteBranchModal } from "@/components/branches/DeleteBranchModal";
 import { AdminShell } from "@/components/layout/AdminShell";
 import {
-  deleteBranchManagerProfile,
   listBranchManagers,
   listBranches,
-  toggleBranchActive,
-  updateBranchManagerAccess,
   type DeleteBranchSafeResult,
 } from "@/services/branches.service";
 import type { UserProfile } from "@/types/auth";
@@ -54,7 +50,6 @@ export default function AdminBranchesPage() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [banner, setBanner] = useState<string | null>(null);
-  const [busyId, setBusyId] = useState<string | null>(null);
 
   const [managerSearch, setManagerSearch] = useState("");
 
@@ -69,10 +64,6 @@ export default function AdminBranchesPage() {
   const [preselectedBranchId, setPreselectedBranchId] = useState<string | null>(
     null,
   );
-
-  const [confirmDeleteManagerUid, setConfirmDeleteManagerUid] = useState<
-    string | null
-  >(null);
 
   const loadData = useCallback(async () => {
     setLoading(true);
@@ -163,6 +154,11 @@ export default function AdminBranchesPage() {
     });
   }, [branchNameById, managerSearch, managers]);
 
+  function openEditBranch(branch: Branch) {
+    setEditingBranch(branch);
+    setBranchModalOpen(true);
+  }
+
   function openNewManagerForBranch(targetBranchId: string | null = null) {
     setEditingManager(null);
     setPreselectedBranchId(targetBranchId);
@@ -175,65 +171,9 @@ export default function AdminBranchesPage() {
     setManagerModalOpen(true);
   }
 
-  async function handleToggleBranch(branch: Branch) {
-    setBusyId(branch.id);
-    setError(null);
-    try {
-      await toggleBranchActive(branch.id, !branch.active);
-      await loadData();
-    } catch (err) {
-      setError(
-        err instanceof Error
-          ? err.message
-          : "No fue posible actualizar el Punto de Venta.",
-      );
-    } finally {
-      setBusyId(null);
-    }
-  }
-
-  async function handleToggleManager(manager: UserProfile) {
-    if (!manager.branchId || !branchNameById.has(manager.branchId)) {
-      openEditManager(manager);
-      return;
-    }
-    setBusyId(manager.uid);
-    setError(null);
-    try {
-      await updateBranchManagerAccess(manager.uid, {
-        displayName: manager.displayName,
-        branchId: manager.branchId,
-        active: !manager.active,
-      });
-      await loadData();
-    } catch (err) {
-      setError(
-        err instanceof Error
-          ? err.message
-          : "No fue posible actualizar el estado del encargado.",
-      );
-    } finally {
-      setBusyId(null);
-    }
-  }
-
-  async function handleDeleteManager(manager: UserProfile) {
-    setBusyId(manager.uid);
-    setError(null);
-    try {
-      await deleteBranchManagerProfile(manager.uid);
-      setConfirmDeleteManagerUid(null);
-      setBanner(`Encargado "${manager.displayName}" eliminado.`);
-      await loadData();
-    } catch (err) {
-      setError(
-        err instanceof Error
-          ? err.message
-          : "No fue posible eliminar el encargado.",
-      );
-    } finally {
-      setBusyId(null);
-    }
+  async function handleManagerDeleted(deletedManager: UserProfile) {
+    setBanner(`Encargado "${deletedManager.displayName}" eliminado.`);
+    await loadData();
   }
 
   async function handleBranchDeleted(
@@ -262,23 +202,24 @@ export default function AdminBranchesPage() {
   return (
     <RoleGuard allowedRoles={["admin"]}>
       <AdminShell>
-        <div className="flex flex-wrap items-center justify-between gap-3">
+        {/* Encabezado limpio y responsivo (2 columnas simétricas en móvil) */}
+        <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
           <h1 className="font-display text-2xl font-semibold tracking-[-0.01em] text-text-primary sm:text-[28px]">
             Puntos de Venta
           </h1>
 
-          <div className="flex flex-wrap items-center gap-2.5">
+          <div className="grid w-full grid-cols-2 gap-2 sm:flex sm:w-auto sm:items-center sm:gap-2.5">
             <button
               type="button"
               onClick={() => openNewManagerForBranch(null)}
               disabled={branches.length === 0}
-              className="inline-flex min-h-11 items-center gap-2 rounded-lg border border-border-subtle bg-surface px-4 text-sm font-medium text-text-primary transition-colors hover:bg-surface-muted disabled:cursor-not-allowed disabled:opacity-50"
+              className="inline-flex min-h-11 items-center justify-center gap-2 rounded-lg border border-border-subtle bg-surface px-3 text-sm font-medium text-text-primary transition-colors hover:bg-surface-muted disabled:cursor-not-allowed disabled:opacity-50 sm:px-4"
             >
               <UserPlus
-                className="h-4 w-4 text-brand-accent-text"
+                className="h-4 w-4 shrink-0 text-brand-accent-text"
                 aria-hidden="true"
               />
-              <span>Nuevo encargado</span>
+              <span className="truncate">Nuevo encargado</span>
             </button>
 
             <button
@@ -287,26 +228,26 @@ export default function AdminBranchesPage() {
                 setEditingBranch(null);
                 setBranchModalOpen(true);
               }}
-              className="inline-flex min-h-11 items-center gap-2 rounded-lg bg-brand-primary px-4 text-sm font-medium text-white transition-colors hover:bg-brand-primary-hover"
+              className="inline-flex min-h-11 items-center justify-center gap-2 rounded-lg bg-brand-primary px-3 text-sm font-medium text-white transition-colors hover:bg-brand-primary-hover sm:px-4"
             >
-              <Plus className="h-4 w-4" aria-hidden="true" />
-              <span>Nuevo PDV</span>
+              <Plus className="h-4 w-4 shrink-0" aria-hidden="true" />
+              <span className="truncate">Nuevo PDV</span>
             </button>
           </div>
         </div>
 
-        {/* Segmented Control: Puntos de Venta (antes Sucursales) | Encargados */}
+        {/* Segmented Control: 100% de ancho en móvil, inline en escritorio */}
         <div
           role="tablist"
           aria-label="Secciones de Puntos de Venta"
-          className="mt-6 inline-flex rounded-lg bg-surface-muted p-1"
+          className="mt-6 grid w-full grid-cols-2 rounded-lg bg-surface-muted p-1 sm:inline-flex sm:w-auto"
         >
           <button
             type="button"
             role="tab"
             aria-selected={segment === "branches"}
             onClick={() => setSegment("branches")}
-            className={`min-h-11 rounded-md px-4 text-sm font-medium transition-colors ${
+            className={`min-h-11 rounded-md px-3 text-sm font-medium transition-colors sm:px-4 ${
               segment === "branches"
                 ? "bg-surface text-text-primary shadow-xs"
                 : "text-text-secondary hover:text-text-primary"
@@ -319,7 +260,7 @@ export default function AdminBranchesPage() {
             role="tab"
             aria-selected={segment === "managers"}
             onClick={() => setSegment("managers")}
-            className={`min-h-11 rounded-md px-4 text-sm font-medium transition-colors ${
+            className={`min-h-11 rounded-md px-3 text-sm font-medium transition-colors sm:px-4 ${
               segment === "managers"
                 ? "bg-surface text-text-primary shadow-xs"
                 : "text-text-secondary hover:text-text-primary"
@@ -382,23 +323,25 @@ export default function AdminBranchesPage() {
           </div>
         ) : segment === "branches" ? (
           <div className="mt-5 space-y-5">
-            {/* Encargados huérfanos / sin Punto de Venta asignado */}
+            {/* Encargados sin Punto de Venta asignado — filas clicables */}
             {unassignedManagers.length > 0 && (
               <section className="rounded-xl border border-amber-200 bg-amber-50/70 p-4">
                 <div className="flex items-center gap-2 text-xs font-semibold uppercase tracking-[0.06em] text-amber-900">
-                  <AlertTriangle className="h-4 w-4 text-amber-700" />
+                  <AlertTriangle className="h-4 w-4 shrink-0 text-amber-700" />
                   <span>
                     Encargados sin Punto de Venta asignado (
                     {unassignedManagers.length})
                   </span>
                 </div>
-                <div className="mt-3 divide-y divide-amber-200/70 rounded-lg border border-amber-200 bg-surface">
+                <div className="mt-3 divide-y divide-amber-200/70 overflow-hidden rounded-lg border border-amber-200 bg-surface">
                   {unassignedManagers.map((manager) => (
-                    <div
+                    <button
                       key={manager.uid}
-                      className="flex flex-wrap items-center justify-between gap-3 px-3.5 py-2.5 text-sm"
+                      type="button"
+                      onClick={() => openEditManager(manager)}
+                      className="group flex min-h-12 w-full items-center justify-between gap-3 px-3.5 py-2.5 text-left text-sm transition-colors hover:bg-amber-50/60 active:bg-amber-100/50"
                     >
-                      <div className="min-w-0">
+                      <div className="min-w-0 flex-1">
                         <p className="truncate font-medium text-text-primary">
                           {manager.displayName}
                         </p>
@@ -406,48 +349,14 @@ export default function AdminBranchesPage() {
                           {manager.email}
                         </p>
                       </div>
-                      <div className="flex items-center gap-1.5">
-                        {confirmDeleteManagerUid === manager.uid ? (
-                          <>
-                            <button
-                              type="button"
-                              disabled={busyId === manager.uid}
-                              onClick={() => void handleDeleteManager(manager)}
-                              className="min-h-8 rounded-md bg-rose-700 px-2.5 text-xs font-medium text-white hover:bg-rose-800 disabled:opacity-50"
-                            >
-                              Eliminar
-                            </button>
-                            <button
-                              type="button"
-                              onClick={() => setConfirmDeleteManagerUid(null)}
-                              className="min-h-8 rounded-md border border-border-subtle px-2.5 text-xs font-medium text-text-primary hover:bg-surface-muted"
-                            >
-                              No
-                            </button>
-                          </>
-                        ) : (
-                          <>
-                            <button
-                              type="button"
-                              onClick={() => openEditManager(manager)}
-                              className="min-h-8 rounded-md bg-brand-primary px-3 text-xs font-medium text-white hover:bg-brand-primary-hover"
-                            >
-                              Asignar PDV
-                            </button>
-                            <button
-                              type="button"
-                              onClick={() =>
-                                setConfirmDeleteManagerUid(manager.uid)
-                              }
-                              aria-label={`Eliminar ${manager.displayName}`}
-                              className="inline-flex h-8 w-8 items-center justify-center rounded-md border border-border-subtle text-rose-700 hover:bg-rose-50"
-                            >
-                              <Trash2 className="h-3.5 w-3.5" />
-                            </button>
-                          </>
-                        )}
+                      <div className="flex shrink-0 items-center gap-1.5 text-xs font-medium text-brand-primary">
+                        <span>Asignar PDV</span>
+                        <ChevronRight
+                          className="h-4 w-4 text-text-secondary/60 transition-transform group-hover:translate-x-0.5 group-hover:text-text-primary"
+                          aria-hidden="true"
+                        />
                       </div>
-                    </div>
+                    </button>
                   ))}
                 </div>
               </section>
@@ -475,7 +384,7 @@ export default function AdminBranchesPage() {
                 </button>
               </section>
             ) : (
-              /* Tarjetas editoriales integradas por Punto de Venta (b.7) */
+              /* Tarjetas editoriales limpias por Punto de Venta (cabecera y encargados clicables) */
               <div className="grid gap-4 lg:grid-cols-2">
                 {branches.map((branch) => {
                   const assigned = managersByBranchId.get(branch.id) ?? [];
@@ -483,39 +392,44 @@ export default function AdminBranchesPage() {
                   return (
                     <article
                       key={branch.id}
-                      className="flex flex-col justify-between rounded-xl border border-border-subtle bg-surface p-5"
+                      className="flex flex-col justify-between rounded-xl border border-border-subtle bg-surface p-4 sm:p-5"
                     >
                       <div>
-                        {/* Cabecera del Punto de Venta */}
-                        <div className="flex flex-wrap items-start justify-between gap-3">
-                          <div className="min-w-0">
+                        {/* Cabecera clicable del Punto de Venta */}
+                        <button
+                          type="button"
+                          onClick={() => openEditBranch(branch)}
+                          className="group -m-1.5 flex w-[calc(100%+0.75rem)] items-start justify-between gap-3 rounded-lg p-1.5 text-left transition-colors hover:bg-surface-muted/45 active:bg-surface-muted/65"
+                        >
+                          <div className="min-w-0 flex-1">
                             <div className="flex flex-wrap items-center gap-2">
                               <Store
                                 className="h-4 w-4 shrink-0 text-brand-accent-text"
                                 aria-hidden="true"
                               />
-                              <h2 className="font-display text-lg font-semibold text-text-primary">
+                              <h2 className="truncate font-display text-lg font-semibold text-text-primary">
                                 {branch.name}
                               </h2>
-                              <span className="tabular-nums rounded-md bg-surface-muted px-2 py-0.5 text-xs font-medium text-text-secondary">
+                              <span className="tabular-nums shrink-0 rounded-md bg-surface-muted px-2 py-0.5 text-xs font-medium text-text-secondary">
                                 {branch.code}
                               </span>
-                              <StatusBadge active={branch.active} />
                             </div>
 
                             {(branch.address || branch.phone) && (
-                              <div className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-text-secondary">
+                              <div className="mt-1.5 flex flex-wrap items-center gap-x-3.5 gap-y-1 text-xs text-text-secondary">
                                 {branch.address && (
-                                  <span className="inline-flex items-center gap-1">
+                                  <span className="inline-flex min-w-0 items-center gap-1">
                                     <MapPin
                                       className="h-3.5 w-3.5 shrink-0"
                                       aria-hidden="true"
                                     />
-                                    <span>{branch.address}</span>
+                                    <span className="truncate">
+                                      {branch.address}
+                                    </span>
                                   </span>
                                 )}
                                 {branch.phone && (
-                                  <span className="tabular-nums inline-flex items-center gap-1">
+                                  <span className="tabular-nums inline-flex shrink-0 items-center gap-1">
                                     <Phone
                                       className="h-3.5 w-3.5 shrink-0"
                                       aria-hidden="true"
@@ -527,53 +441,28 @@ export default function AdminBranchesPage() {
                             )}
                           </div>
 
-                          <div className="flex items-center gap-1.5">
-                            <button
-                              type="button"
-                              onClick={() => {
-                                setEditingBranch(branch);
-                                setBranchModalOpen(true);
-                              }}
-                              className="inline-flex min-h-9 items-center gap-1.5 rounded-lg border border-border-subtle bg-surface px-2.5 text-xs font-medium text-text-primary transition-colors hover:bg-surface-muted"
-                            >
-                              <Pencil className="h-3.5 w-3.5 text-brand-accent-text" />
-                              <span>Editar</span>
-                            </button>
-
-                            <button
-                              type="button"
-                              disabled={busyId === branch.id}
-                              onClick={() => void handleToggleBranch(branch)}
-                              className="inline-flex min-h-9 items-center rounded-lg border border-border-subtle bg-surface px-2.5 text-xs font-medium text-text-secondary transition-colors hover:bg-surface-muted hover:text-text-primary disabled:opacity-50"
-                            >
-                              {branch.active ? "Desactivar" : "Activar"}
-                            </button>
-
-                            <button
-                              type="button"
-                              onClick={() => setDeletingBranch(branch)}
-                              aria-label={`Eliminar Punto de Venta ${branch.name}`}
-                              title="Eliminar Punto de Venta"
-                              className="inline-flex h-9 w-9 items-center justify-center rounded-lg border border-border-subtle bg-surface text-rose-700 transition-colors hover:bg-rose-50"
-                            >
-                              <Trash2 className="h-3.5 w-3.5" />
-                            </button>
+                          <div className="flex shrink-0 items-center gap-1.5 pt-0.5">
+                            <StatusBadge active={branch.active} />
+                            <ChevronRight
+                              className="h-4 w-4 text-text-secondary/60 transition-transform group-hover:translate-x-0.5 group-hover:text-text-primary"
+                              aria-hidden="true"
+                            />
                           </div>
-                        </div>
+                        </button>
 
-                        {/* Bloque integrado de Encargados de este Punto de Venta */}
-                        <div className="mt-4 rounded-lg border border-border-subtle bg-canvas/75 p-3.5">
+                        {/* Sub-sección de Encargados asignados */}
+                        <div className="mt-4 rounded-lg border border-border-subtle bg-canvas/75 p-3">
                           <div className="flex items-center justify-between gap-2">
-                            <span className="text-xs font-medium uppercase tracking-[0.07em] text-text-secondary">
+                            <span className="truncate text-xs font-medium uppercase tracking-[0.07em] text-text-secondary">
                               Encargados ({assigned.length})
                             </span>
                             <button
                               type="button"
                               onClick={() => openNewManagerForBranch(branch.id)}
-                              className="inline-flex min-h-8 items-center gap-1 rounded-md px-2 text-xs font-medium text-brand-primary transition-colors hover:bg-surface-muted"
+                              className="inline-flex min-h-8 shrink-0 items-center gap-1 whitespace-nowrap rounded-md px-2 text-xs font-medium text-brand-primary transition-colors hover:bg-surface-muted"
                             >
-                              <UserPlus className="h-3.5 w-3.5" />
-                              <span>+ Asignar encargado</span>
+                              <Plus className="h-3.5 w-3.5" aria-hidden="true" />
+                              <span>Asignar</span>
                             </button>
                           </div>
 
@@ -582,92 +471,33 @@ export default function AdminBranchesPage() {
                               Sin encargados asignados a este Punto de Venta.
                             </p>
                           ) : (
-                            <ul className="mt-2.5 divide-y divide-border-subtle rounded-lg border border-border-subtle bg-surface">
+                            <div className="mt-2.5 divide-y divide-border-subtle overflow-hidden rounded-lg border border-border-subtle bg-surface">
                               {assigned.map((manager) => (
-                                <li
+                                <button
                                   key={manager.uid}
-                                  className="flex flex-wrap items-center justify-between gap-2 px-3 py-2.5 text-xs"
+                                  type="button"
+                                  onClick={() => openEditManager(manager)}
+                                  className="group flex min-h-12 w-full items-center justify-between gap-3 px-3 py-2.5 text-left transition-colors hover:bg-surface-muted/45 active:bg-surface-muted/65"
                                 >
                                   <div className="min-w-0 flex-1">
-                                    <div className="flex items-center gap-2">
-                                      <span className="truncate text-sm font-medium text-text-primary">
-                                        {manager.displayName}
-                                      </span>
-                                      <StatusBadge active={manager.active} />
-                                    </div>
+                                    <p className="truncate text-sm font-medium text-text-primary">
+                                      {manager.displayName}
+                                    </p>
                                     <p className="truncate text-xs text-text-secondary">
                                       {manager.email}
                                     </p>
                                   </div>
 
-                                  <div className="flex items-center gap-1">
-                                    {confirmDeleteManagerUid === manager.uid ? (
-                                      <>
-                                        <button
-                                          type="button"
-                                          disabled={busyId === manager.uid}
-                                          onClick={() =>
-                                            void handleDeleteManager(manager)
-                                          }
-                                          className="min-h-8 rounded-md bg-rose-700 px-2.5 text-xs font-medium text-white hover:bg-rose-800 disabled:opacity-50"
-                                        >
-                                          Confirmar
-                                        </button>
-                                        <button
-                                          type="button"
-                                          onClick={() =>
-                                            setConfirmDeleteManagerUid(null)
-                                          }
-                                          className="min-h-8 rounded-md border border-border-subtle px-2 text-xs font-medium text-text-primary hover:bg-surface-muted"
-                                        >
-                                          No
-                                        </button>
-                                      </>
-                                    ) : (
-                                      <>
-                                        <button
-                                          type="button"
-                                          onClick={() =>
-                                            openEditManager(manager)
-                                          }
-                                          aria-label={`Editar ${manager.displayName}`}
-                                          title="Editar encargado"
-                                          className="inline-flex h-8 items-center gap-1 rounded-md border border-border-subtle bg-surface px-2 font-medium text-text-primary hover:bg-surface-muted"
-                                        >
-                                          <Pencil className="h-3 w-3 text-brand-accent-text" />
-                                          <span>Editar</span>
-                                        </button>
-                                        <button
-                                          type="button"
-                                          disabled={busyId === manager.uid}
-                                          onClick={() =>
-                                            void handleToggleManager(manager)
-                                          }
-                                          className="inline-flex h-8 items-center rounded-md border border-border-subtle bg-surface px-2 font-medium text-text-secondary hover:bg-surface-muted hover:text-text-primary disabled:opacity-50"
-                                        >
-                                          {manager.active
-                                            ? "Desactivar"
-                                            : "Activar"}
-                                        </button>
-                                        <button
-                                          type="button"
-                                          onClick={() =>
-                                            setConfirmDeleteManagerUid(
-                                              manager.uid,
-                                            )
-                                          }
-                                          aria-label={`Eliminar ${manager.displayName}`}
-                                          title="Eliminar encargado"
-                                          className="inline-flex h-8 w-8 items-center justify-center rounded-md border border-border-subtle bg-surface text-rose-700 hover:bg-rose-50"
-                                        >
-                                          <Trash2 className="h-3.5 w-3.5" />
-                                        </button>
-                                      </>
-                                    )}
+                                  <div className="flex shrink-0 items-center gap-1.5">
+                                    <StatusBadge active={manager.active} />
+                                    <ChevronRight
+                                      className="h-4 w-4 text-text-secondary/60 transition-transform group-hover:translate-x-0.5 group-hover:text-text-primary"
+                                      aria-hidden="true"
+                                    />
                                   </div>
-                                </li>
+                                </button>
                               ))}
-                            </ul>
+                            </div>
                           )}
                         </div>
                       </div>
@@ -698,9 +528,9 @@ export default function AdminBranchesPage() {
             )}
           </section>
         ) : (
-          /* Pestaña directorio Encargados */
+          /* Pestaña directorio Encargados — filas y tarjetas clicables */
           <div className="mt-5 space-y-4">
-            <div className="relative max-w-md">
+            <div className="relative w-full sm:max-w-md">
               <Search
                 className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-text-secondary"
                 aria-hidden="true"
@@ -731,7 +561,7 @@ export default function AdminBranchesPage() {
               </section>
             ) : (
               <>
-                {/* Tabla escritorio encargados */}
+                {/* Tabla escritorio encargados — filas clicables */}
                 <div className="hidden overflow-hidden rounded-xl border border-border-subtle bg-surface md:block">
                   <table className="w-full border-collapse text-left text-sm">
                     <thead>
@@ -742,8 +572,8 @@ export default function AdminBranchesPage() {
                           Punto de Venta
                         </th>
                         <th className="px-4 py-3 font-medium">Estado</th>
-                        <th className="px-4 py-3 text-right font-medium">
-                          Acciones
+                        <th className="w-10 px-3 py-3">
+                          <span className="sr-only">Detalle</span>
                         </th>
                       </tr>
                     </thead>
@@ -756,7 +586,17 @@ export default function AdminBranchesPage() {
                         return (
                           <tr
                             key={manager.uid}
-                            className="hover:bg-surface-muted/35"
+                            role="button"
+                            tabIndex={0}
+                            aria-label={`Editar encargado ${manager.displayName}`}
+                            onClick={() => openEditManager(manager)}
+                            onKeyDown={(e) => {
+                              if (e.key === "Enter" || e.key === " ") {
+                                e.preventDefault();
+                                openEditManager(manager);
+                              }
+                            }}
+                            className="group cursor-pointer transition-colors hover:bg-surface-muted/45 focus-visible:bg-surface-muted/55 focus-visible:outline-none"
                           >
                             <td className="px-4 py-3.5 font-medium text-text-primary">
                               {manager.displayName}
@@ -776,72 +616,11 @@ export default function AdminBranchesPage() {
                             <td className="px-4 py-3.5">
                               <StatusBadge active={manager.active} />
                             </td>
-                            <td className="px-4 py-3.5 text-right">
-                              {confirmDeleteManagerUid === manager.uid ? (
-                                <div className="inline-flex items-center gap-1.5">
-                                  <span className="mr-1 text-xs text-rose-700">
-                                    ¿Eliminar?
-                                  </span>
-                                  <button
-                                    type="button"
-                                    disabled={busyId === manager.uid}
-                                    onClick={() =>
-                                      void handleDeleteManager(manager)
-                                    }
-                                    className="min-h-9 rounded-md bg-rose-700 px-2.5 text-xs font-medium text-white hover:bg-rose-800 disabled:opacity-50"
-                                  >
-                                    Sí, eliminar
-                                  </button>
-                                  <button
-                                    type="button"
-                                    onClick={() =>
-                                      setConfirmDeleteManagerUid(null)
-                                    }
-                                    className="min-h-9 rounded-md border border-border-subtle px-2.5 text-xs font-medium text-text-primary hover:bg-surface-muted"
-                                  >
-                                    Cancelar
-                                  </button>
-                                </div>
-                              ) : (
-                                <div className="inline-flex items-center gap-2">
-                                  <button
-                                    type="button"
-                                    onClick={() => openEditManager(manager)}
-                                    className="inline-flex min-h-9 items-center gap-1.5 rounded-md border border-border-subtle bg-surface px-3 text-xs font-medium text-text-primary hover:bg-surface-muted"
-                                  >
-                                    <Pencil
-                                      className="h-3.5 w-3.5 text-brand-accent-text"
-                                      aria-hidden="true"
-                                    />
-                                    Editar
-                                  </button>
-                                  <button
-                                    type="button"
-                                    disabled={busyId === manager.uid}
-                                    onClick={() =>
-                                      void handleToggleManager(manager)
-                                    }
-                                    className="inline-flex min-h-9 items-center rounded-md border border-border-subtle bg-surface px-3 text-xs font-medium text-text-secondary hover:bg-surface-muted hover:text-text-primary disabled:opacity-50"
-                                  >
-                                    {!branchLabel
-                                      ? "Asignar PDV"
-                                      : manager.active
-                                        ? "Desactivar"
-                                        : "Activar"}
-                                  </button>
-                                  <button
-                                    type="button"
-                                    onClick={() =>
-                                      setConfirmDeleteManagerUid(manager.uid)
-                                    }
-                                    aria-label={`Eliminar ${manager.displayName}`}
-                                    title="Eliminar encargado"
-                                    className="inline-flex h-9 w-9 items-center justify-center rounded-md border border-border-subtle bg-surface text-rose-700 hover:bg-rose-50"
-                                  >
-                                    <Trash2 className="h-3.5 w-3.5" />
-                                  </button>
-                                </div>
-                              )}
+                            <td className="px-3 py-3.5 text-right">
+                              <ChevronRight
+                                className="inline h-4 w-4 text-text-secondary/60 transition-transform group-hover:translate-x-0.5 group-hover:text-text-primary"
+                                aria-hidden="true"
+                              />
                             </td>
                           </tr>
                         );
@@ -850,19 +629,21 @@ export default function AdminBranchesPage() {
                   </table>
                 </div>
 
-                {/* Tarjetas móvil encargados */}
-                <div className="space-y-3 md:hidden">
+                {/* Tarjetas móvil encargados — clicables */}
+                <div className="space-y-2.5 md:hidden">
                   {filteredManagers.map((manager) => {
                     const branchLabel =
                       manager.branchId && branchNameById.get(manager.branchId);
 
                     return (
-                      <article
+                      <button
                         key={manager.uid}
-                        className="rounded-xl border border-border-subtle bg-surface p-4"
+                        type="button"
+                        onClick={() => openEditManager(manager)}
+                        className="group block w-full rounded-xl border border-border-subtle bg-surface p-4 text-left transition-colors hover:border-brand-primary/35 active:bg-surface-muted/40"
                       >
                         <div className="flex items-start justify-between gap-3">
-                          <div className="min-w-0">
+                          <div className="min-w-0 flex-1">
                             <h2 className="truncate font-medium text-text-primary">
                               {manager.displayName}
                             </h2>
@@ -870,69 +651,22 @@ export default function AdminBranchesPage() {
                               {manager.email}
                             </p>
                           </div>
-                          <StatusBadge active={manager.active} />
+                          <div className="flex shrink-0 items-center gap-1.5">
+                            <StatusBadge active={manager.active} />
+                            <ChevronRight
+                              className="h-4 w-4 text-text-secondary/60 transition-transform group-hover:translate-x-0.5 group-hover:text-text-primary"
+                              aria-hidden="true"
+                            />
+                          </div>
                         </div>
-                        <p className="mt-2 text-xs text-text-primary">
+                        <p className="mt-2 truncate text-xs text-text-primary">
                           {branchLabel ?? (
                             <span className="font-medium text-amber-800">
                               Sin Punto de Venta asignado
                             </span>
                           )}
                         </p>
-
-                        {confirmDeleteManagerUid === manager.uid ? (
-                          <div className="mt-4 flex items-center gap-2">
-                            <button
-                              type="button"
-                              disabled={busyId === manager.uid}
-                              onClick={() => void handleDeleteManager(manager)}
-                              className="inline-flex min-h-11 flex-1 items-center justify-center rounded-lg bg-rose-700 px-3 text-sm font-medium text-white disabled:opacity-50"
-                            >
-                              Confirmar eliminación
-                            </button>
-                            <button
-                              type="button"
-                              onClick={() => setConfirmDeleteManagerUid(null)}
-                              className="inline-flex min-h-11 items-center justify-center rounded-lg border border-border-subtle bg-surface px-3 text-sm font-medium text-text-primary"
-                            >
-                              Cancelar
-                            </button>
-                          </div>
-                        ) : (
-                          <div className="mt-4 flex items-center gap-2">
-                            <button
-                              type="button"
-                              onClick={() => openEditManager(manager)}
-                              className="inline-flex min-h-11 flex-1 items-center justify-center gap-1.5 rounded-lg border border-border-subtle bg-surface px-3 text-sm font-medium text-text-primary hover:bg-surface-muted"
-                            >
-                              <Pencil className="h-4 w-4 text-brand-accent-text" />
-                              Editar
-                            </button>
-                            <button
-                              type="button"
-                              disabled={busyId === manager.uid}
-                              onClick={() => void handleToggleManager(manager)}
-                              className="inline-flex min-h-11 flex-1 items-center justify-center rounded-lg border border-border-subtle bg-surface px-3 text-sm font-medium text-text-secondary hover:bg-surface-muted"
-                            >
-                              {!branchLabel
-                                ? "Asignar PDV"
-                                : manager.active
-                                  ? "Desactivar"
-                                  : "Activar"}
-                            </button>
-                            <button
-                              type="button"
-                              onClick={() =>
-                                setConfirmDeleteManagerUid(manager.uid)
-                              }
-                              aria-label={`Eliminar ${manager.displayName}`}
-                              className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-lg border border-border-subtle bg-surface text-rose-700 hover:bg-rose-50"
-                            >
-                              <Trash2 className="h-4 w-4" />
-                            </button>
-                          </div>
-                        )}
-                      </article>
+                      </button>
                     );
                   })}
                 </div>
@@ -947,6 +681,10 @@ export default function AdminBranchesPage() {
             branch={editingBranch}
             onClose={() => setBranchModalOpen(false)}
             onSaved={loadData}
+            onRequestDelete={(branchToDelete) => {
+              setBranchModalOpen(false);
+              setDeletingBranch(branchToDelete);
+            }}
           />
         )}
 
@@ -966,6 +704,7 @@ export default function AdminBranchesPage() {
             preselectedBranchId={preselectedBranchId}
             onClose={() => setManagerModalOpen(false)}
             onSaved={loadData}
+            onDeleted={handleManagerDeleted}
           />
         )}
       </AdminShell>
