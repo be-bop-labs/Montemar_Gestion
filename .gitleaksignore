@@ -1,0 +1,2 @@
+# Falsos positivos históricos auditados (placeholders en plantilla .env.example)
+7d77688b02ca7695edb72e6fb2f65889cc7b34d1:.env.example:generic-api-key:21
