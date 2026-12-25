@@ -58,14 +58,14 @@ const rawClientEnvSchema = z
   })
   .superRefine((data, ctx) => {
     if (
-      data.NEXT_PUBLIC_APP_ENV === "production" &&
+      data.NEXT_PUBLIC_APP_ENV !== "local" &&
       data.NEXT_PUBLIC_USE_FIREBASE_EMULATOR === "true"
     ) {
       ctx.addIssue({
         code: "custom",
         path: ["NEXT_PUBLIC_USE_FIREBASE_EMULATOR"],
         message:
-          "El emulador de Firebase no puede habilitarse cuando NEXT_PUBLIC_APP_ENV es 'production'.",
+          "El emulador de Firebase solo puede habilitarse cuando NEXT_PUBLIC_APP_ENV es 'local' (prohibido en 'staging' y 'production').",
       });
     }
   });

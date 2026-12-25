@@ -4,8 +4,10 @@ import Image from "next/image";
 import { Package, Sparkles } from "lucide-react";
 import { formatPublicPriceUsd } from "@/lib/catalog/catalog-helpers";
 import { shouldDisplayPublicPrice } from "@/lib/catalog/public-catalog-helpers";
+import { isPackagingCategory } from "@/lib/inventory/inventory-helpers";
 import type { CatalogPublicItem, PublicBrandSettings } from "@/types/catalog";
 import {
+  INVENTORY_CATEGORY_LABELS,
   OLFACTORY_FAMILY_LABELS,
   PRODUCT_GENDER_LABELS,
 } from "@/types/inventory";
@@ -26,9 +28,9 @@ export function ProductCatalogCard({
   onSelect,
 }: ProductCatalogCardProps) {
   const showPrice = shouldDisplayPublicPrice(item, settings);
-  const isEnvase = item.category === "ENVASE";
+  const isPackaging = isPackagingCategory(item.category);
 
-  const kicker = isEnvase
+  const kicker = isPackaging
     ? item.capacityMl !== null
       ? `${item.capacityMl} ML`
       : item.ref
@@ -36,11 +38,9 @@ export function ProductCatalogCard({
       ? item.brand
       : item.gender
         ? PRODUCT_GENDER_LABELS[item.gender]
-        : item.category === "ORIGINAL"
-          ? "Original"
-          : "Réplica";
+        : INVENTORY_CATEGORY_LABELS[item.category];
 
-  const secondaryTag = isEnvase
+  const secondaryTag = isPackaging
     ? item.capacityMl !== null && item.ref
       ? `Ref. ${item.ref}`
       : ""
@@ -71,7 +71,7 @@ export function ProductCatalogCard({
           />
         ) : (
           <div className="flex h-full w-full items-center justify-center rounded-lg bg-surface-muted/70">
-            {isEnvase ? (
+            {isPackaging ? (
               <Package
                 className="h-9 w-9 text-text-secondary/35"
                 aria-hidden="true"

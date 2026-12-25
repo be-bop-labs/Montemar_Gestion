@@ -221,6 +221,8 @@ describe("T4.2 — Validación editorial, perfil olfativo y aislamiento financie
       REPLICA: 0,
       ENVASE: 1,
       ESENCIA: 0,
+      SPLASH: 0,
+      ESTUCHE: 0,
     });
 
     expect(summarizeAdminCatalog(merged)).toEqual({

@@ -70,6 +70,13 @@ function normalizeSearchText(value: string): string {
 }
 
 /**
+ * Indica si una categoría corresponde a empaque físico (sin perfil olfativo ni género).
+ */
+export function isPackagingCategory(category: InventoryCategory): boolean {
+  return category === "ENVASE" || category === "ESTUCHE";
+}
+
+/**
  * Nombre editorial limpio para mostrar en tablas y encabezados.
  */
 export function getInventoryDisplayName(
@@ -122,6 +129,8 @@ export function countInventoryByCategory(
     ENVASE: 0,
     ORIGINAL: 0,
     REPLICA: 0,
+    SPLASH: 0,
+    ESTUCHE: 0,
   };
 
   for (const record of records) {

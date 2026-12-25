@@ -1,9 +1,19 @@
 {
-  "sdlc-safety-guard": {
+  "prodes-session-context": {
+    "enabled": true,
+    "SessionStart": [
+      {
+        "type": "command",
+        "command": "powershell -NoProfile -ExecutionPolicy Bypass -File scripts\\session_context.ps1",
+        "timeout": 5
+      }
+    ]
+  },
+  "prodes-safety-guard": {
     "enabled": true,
     "PreToolUse": [
       {
-        "matcher": "run_command",
+        "matcher": "run_command|read_file|write_file|edit_file|call_mcp_tool|mcp_.*",
         "hooks": [
           {
             "type": "command",
@@ -11,6 +21,31 @@
             "timeout": 10
           }
         ]
+      }
+    ]
+  },
+  "prodes-redact-secrets": {
+    "enabled": true,
+    "PostToolUse": [
+      {
+        "matcher": "run_command|read_file",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "powershell -NoProfile -ExecutionPolicy Bypass -File scripts\\redact_secrets.ps1",
+            "timeout": 5
+          }
+        ]
+      }
+    ]
+  },
+  "prodes-stop-typecheck": {
+    "enabled": true,
+    "Stop": [
+      {
+        "type": "command",
+        "command": "powershell -NoProfile -ExecutionPolicy Bypass -File scripts\\stop_typecheck.ps1",
+        "timeout": 25
       }
     ]
   }

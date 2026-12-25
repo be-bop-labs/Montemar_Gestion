@@ -1,0 +1,133 @@
+<!doctype html>
+<html lang="es">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="theme-color" content="#022611" />
+    <title>Sin conexión — Montemar Parfums</title>
+    <style>
+      :root {
+        color-scheme: light;
+        --bg-canvas: #faf9f6;
+        --bg-surface: #ffffff;
+        --border-subtle: #e7e4dc;
+        --text-primary: #111814;
+        --text-secondary: #5b645e;
+        --brand-primary: #022611;
+        --brand-primary-hover: #053d1c;
+        --brand-accent: #eac559;
+      }
+
+      * {
+        box-sizing: border-box;
+      }
+
+      body {
+        margin: 0;
+        min-height: 100vh;
+        min-height: 100dvh;
+        display: flex;
+        flex-direction: column;
+        background: var(--bg-canvas);
+        color: var(--text-primary);
+        font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+        -webkit-font-smoothing: antialiased;
+      }
+
+      header {
+        background: var(--brand-primary);
+        border-bottom: 1px solid rgba(234, 197, 89, 0.25);
+        padding: 16px 20px;
+        text-align: center;
+      }
+
+      .brand-wordmark {
+        margin: 0;
+        color: var(--brand-accent);
+        font-family: Georgia, "Times New Roman", serif;
+        font-size: 18px;
+        font-weight: 600;
+        letter-spacing: 0.16em;
+        text-transform: uppercase;
+      }
+
+      main {
+        flex: 1;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        padding: 24px 16px;
+      }
+
+      .card {
+        width: 100%;
+        max-width: 400px;
+        background: var(--bg-surface);
+        border: 1px solid var(--border-subtle);
+        border-radius: 16px;
+        padding: 28px 24px;
+        text-align: center;
+      }
+
+      h1 {
+        margin: 0 0 10px;
+        font-family: Georgia, "Times New Roman", serif;
+        font-size: 24px;
+        font-weight: 600;
+        color: var(--text-primary);
+      }
+
+      p {
+        margin: 0 0 22px;
+        font-size: 14px;
+        line-height: 1.55;
+        color: var(--text-secondary);
+      }
+
+      button {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        min-height: 44px;
+        width: 100%;
+        border: 0;
+        border-radius: 8px;
+        background: var(--brand-primary);
+        color: #ffffff;
+        font-size: 14px;
+        font-weight: 600;
+        cursor: pointer;
+        padding: 0 18px;
+      }
+
+      button:hover,
+      button:focus-visible {
+        background: var(--brand-primary-hover);
+      }
+
+      @media (prefers-reduced-motion: reduce) {
+        * {
+          transition: none !important;
+          animation: none !important;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <header>
+      <p class="brand-wordmark">Montemar Parfums</p>
+    </header>
+    <main>
+      <section class="card" aria-labelledby="offline-title">
+        <h1 id="offline-title">Sin conexión a internet</h1>
+        <p>
+          Verifica tu señal Wi-Fi o datos móviles para continuar consultando el
+          catálogo y los inventarios actualizados.
+        </p>
+        <button type="button" onclick="window.location.reload()">
+          Reintentar conexión
+        </button>
+      </section>
+    </main>
+  </body>
+</html>

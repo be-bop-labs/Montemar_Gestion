@@ -1,3 +1,4 @@
+import { isPackagingCategory } from "@/lib/inventory/inventory-helpers";
 import { buildWhatsappInquiryUrl } from "@/lib/validators/catalog";
 import type { CatalogPublicItem, PublicBrandSettings } from "@/types/catalog";
 import {
@@ -15,7 +16,9 @@ export const PUBLIC_CATALOG_SECTIONS: ReadonlyArray<{
 }> = [
   { key: "ORIGINAL", label: "Originales", fullLabel: "Perfumes Originales" },
   { key: "REPLICA", label: "Réplicas", fullLabel: "Réplicas" },
+  { key: "SPLASH", label: "Splash", fullLabel: "Splash" },
   { key: "ENVASE", label: "Envases", fullLabel: "Envases" },
+  { key: "ESTUCHE", label: "Estuches", fullLabel: "Estuches" },
   { key: "ESENCIA", label: "Esencias", fullLabel: "Esencias" },
 ];
 
@@ -61,6 +64,8 @@ export function countPublishedBySection(
     REPLICA: 0,
     ENVASE: 0,
     ESENCIA: 0,
+    SPLASH: 0,
+    ESTUCHE: 0,
   };
 
   for (const item of items) {
@@ -111,14 +116,14 @@ export function filterPublicCatalogItems(
   filters: PublicCatalogFilterOptions,
 ): CatalogPublicItem[] {
   const normalizedQuery = normalizeSearchText(filters.search);
-  const isEnvase = filters.section === "ENVASE";
+  const isPackaging = isPackagingCategory(filters.section);
 
   const filtered = items.filter((item) => {
     if (!item.isPublished || item.category !== filters.section) {
       return false;
     }
 
-    if (isEnvase) {
+    if (isPackaging) {
       if (
         filters.capacityMl !== "ALL" &&
         item.capacityMl !== filters.capacityMl

@@ -10,6 +10,7 @@ import {
   Trash2,
   X,
 } from "lucide-react";
+import { isPackagingCategory } from "@/lib/inventory/inventory-helpers";
 import { saveAdminCatalogItem } from "@/services/catalog.service";
 import { uploadCatalogImage } from "@/services/media.service";
 import type { AdminCatalogRecord } from "@/types/catalog";
@@ -48,7 +49,7 @@ export function CatalogItemModal({
   onSaved,
 }: CatalogItemModalProps) {
   const { item, catalog } = record;
-  const supportsOlfactoryProfile = item.category !== "ENVASE";
+  const supportsOlfactoryProfile = !isPackagingCategory(item.category);
   const supportsCapacity = item.category !== "ESENCIA";
   const fileInputRef = useRef<HTMLInputElement | null>(null);
 

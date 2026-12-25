@@ -138,9 +138,17 @@ function mapInventoryCostDoc(
   itemId: string,
   data: Record<string, unknown>,
 ): InventoryCost {
+  const precioBaseUsd =
+    typeof data.precioBaseUsd === "number" &&
+    Number.isFinite(data.precioBaseUsd) &&
+    data.precioBaseUsd >= 0
+      ? data.precioBaseUsd
+      : null;
+
   return {
     itemId,
     ref: typeof data.ref === "string" ? data.ref : "",
+    precioBaseUsd,
     precio1Usd:
       typeof data.precio1Usd === "number" && Number.isFinite(data.precio1Usd)
         ? data.precio1Usd
@@ -246,18 +254,20 @@ export async function listOperationalInventoryItems(): Promise<InventoryItem[]> 
 export interface SaveInventoryProductParams {
   existingItemId?: string | null;
   itemInput: InventoryItemInput;
+  precioBaseUsd?: number | null;
   precio1Usd: number;
   actorUid: string;
 }
 
 /**
- * Crea o actualiza un producto individual de cualquiera de las 4 líneas
+ * Crea o actualiza un producto individual de cualquiera de las 6 líneas
  * manteniendo segregación física estricta (`inventory_items` sin dinero +
  * `inventory_costs` exclusivo Admin).
  */
 export async function saveInventoryProduct({
   existingItemId,
   itemInput,
+  precioBaseUsd = null,
   precio1Usd,
   actorUid,
 }: SaveInventoryProductParams): Promise<AdminInventoryRecord> {
@@ -270,6 +280,7 @@ export async function saveInventoryProduct({
 
   const parsedCost = inventoryCostInputSchema.safeParse({
     ref: parsedItem.data.ref,
+    precioBaseUsd,
     precio1Usd,
     unitType: parsedItem.data.unitType,
     currency: "USD",
@@ -362,6 +373,7 @@ export async function saveInventoryProduct({
     // Payload financiero segregado (Solo Admin)
     tx.set(costRef, {
       ref: parsedCost.data.ref,
+      precioBaseUsd: parsedCost.data.precioBaseUsd,
       precio1Usd: parsedCost.data.precio1Usd,
       unitType: parsedCost.data.unitType,
       currency: "USD",
@@ -398,6 +410,7 @@ export async function saveInventoryProduct({
     cost: {
       itemId: docId,
       ref: parsedCost.data.ref,
+      precioBaseUsd: parsedCost.data.precioBaseUsd,
       precio1Usd: parsedCost.data.precio1Usd,
       unitType: parsedCost.data.unitType,
       currency: "USD",
@@ -649,6 +662,7 @@ export async function commitExcelImport(params: {
       // Costo interno segregado (Solo Admin)
       wb.set(costRef, {
         ref: entry.costPayload.ref,
+        precioBaseUsd: entry.costPayload.precioBaseUsd,
         precio1Usd: entry.costPayload.precio1Usd,
         unitType: entry.costPayload.unitType,
         currency: "USD",

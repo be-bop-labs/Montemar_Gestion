@@ -69,6 +69,7 @@ service cloud.firestore {
     // Campos estrictamente prohibidos fuera de colecciones financieras (Solo Admin).
     function hasForbiddenFinancialFields(data) {
       return data.keys().hasAny([
+        'precioBaseUsd',
         'precio1Usd',
         'precio1UsdPerKg',
         'precio1UsdPerUnit',
@@ -361,6 +362,11 @@ service cloud.firestore {
       allow read: if isAdmin();
       allow create, update: if isAdmin()
         && isNonNegativeNumber(request.resource.data.precio1Usd)
+        && (
+          !('precioBaseUsd' in request.resource.data)
+          || request.resource.data.precioBaseUsd == null
+          || isNonNegativeNumber(request.resource.data.precioBaseUsd)
+        )
         && request.resource.data.currency == 'USD'
         && request.resource.data.unitType in ['GRAM', 'UNIT']
         && request.resource.data.updatedByUid == request.auth.uid;

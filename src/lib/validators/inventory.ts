@@ -184,6 +184,7 @@ export type ParsedInventoryItemPayload = z.output<
  */
 export const inventoryCostInputSchema = z.object({
   ref: refSchema,
+  precioBaseUsd: precio1UsdSchema.nullable().optional().default(null),
   precio1Usd: precio1UsdSchema,
   unitType: unitTypeSchema,
   currency: z.literal("USD").optional().default("USD"),

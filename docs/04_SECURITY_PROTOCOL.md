@@ -1,8 +1,9 @@
 # 04 — Protocolo de Seguridad y Privacidad: Montemar_Gestion
 
 * **Cliente:** Montemar Parfums
-* **Estándar Base:** OWASP ASVS (Nivel 1 general / Nivel 2 para segregación financiera y autorización) + NIST SSDF (SP 800-218 / 218A)
-* **Última actualización:** 2026-12-02
+* **Estándar Base:** OWASP ASVS 5.0 (`asvsLevel: "L2"`, `perfilDatos: "Sensible"` — segregación financiera y autorización en BD) + NIST SSDF (SP 800-218 / 218A)
+* **OWASP Agentic Top 10 (2026):** No aplica (`usaAgentesIA: false` — cero agentes IA, SDKs LLM o integraciones MCP en v1)
+* **Última actualización:** 2026-12-25
 
 > **Principio Rector:** Toda regla de autorización y aislamiento financiero se aplica en **`firestore.rules`** a nivel de base de datos. Ocultar precios o botones en la interfaz gráfica **NO** es seguridad.
 
@@ -13,11 +14,11 @@
 | Colección Firestore | Público (Sin login) | `branch_manager` (Activo, `branchId = X`) | `admin` (Activo) | Reglas Críticas y Datos Sensibles |
 | :--- | :---: | :---: | :---: | :--- |
 | `settings_public` | Lectura | Lectura | CRUD | Configuración pública de marca/WhatsApp. Cero datos internos. |
-| `catalog_public` | Lectura (solo `isPublished == true`) | Lectura | CRUD | **PROHIBIDO** almacenar `precio1Usd` o stock. `imageUrl` validada contra dominio Cloudinary autorizado. |
+| `catalog_public` | Lectura (solo `isPublished == true`) | Lectura | CRUD | **PROHIBIDO** almacenar `precioBaseUsd`, `precio1Usd` o stock. `imageUrl` validada contra dominio Cloudinary autorizado. |
 | `users/{uid}` | ❌ | Lectura solo de su propio doc (`uid == auth.uid`) | CRUD | **PROHIBIDO** crear o editar `role`, `branchId` o `active` por el propio usuario. Un `branch_manager` solo puede tener `branchId == null` si `active == false` (desasignado tras eliminar PDV, con `0` acceso). |
 | `branches/{branchId}` | ❌ | Lectura solo de su propia sucursal (`branchId == X`) | CRUD | Aislamiento entre puntos de venta. |
 | `inventory_items` | ❌ | Lectura | CRUD | Datos maestros operativos (`REF`, nombre, categoría, unidad). **Sin precios**. |
-| `inventory_costs` | ❌ | **❌ DENEGADO** | CRUD | **Financiera crítica (`PRECIO 1` USD).** Jamás accesible por PDV ni público. |
+| `inventory_costs` | ❌ | **❌ DENEGADO** | CRUD | **Financiera crítica (`PRECIO BASE` y `PRECIO 1` USD).** Jamás accesible por PDV ni público. |
 | `bodega_movements` | ❌ | **❌ DENEGADO** | Lectura + Creación | Bitácora inmutable de Bodega (sin borrado ni edición). |
 | `invoices` | ❌ | **❌ DENEGADO** | CRUD controlado | **Financiera crítica (precios unitarios, subtotales y totales USD).** Facturas `ANULADA` inmutables. |
 | `branch_shipments/{id}` | ❌ | Lectura solo si `branchId == X` · Update solo `ENVIADA → RECIBIDA` | CRUD controlado | **Sin campos monetarios.** En update de PDV, `items`, `branchId`, `consecutivo` y `sentAt` deben permanecer inalterados. |
@@ -36,7 +37,8 @@
    * `resource.data.branchId == userBranchId()`
    * `resource.data.status == 'ENVIADA'` y `request.resource.data.status == 'RECIBIDA'`
    * Los campos `consecutivo`, `branchId`, `items`, `sentAt` son estrictamente idénticos (`diff().affectedKeys().hasOnly(['status', 'receivedAt', 'receivedByUid', 'receivedNotes'])`).
-4. **Higiene de caché local:** Al cerrar sesión, expirar el token o detectar `active == false`, la aplicación purga inmediatamente memoria en React, `localStorage`, `sessionStorage` e `IndexedDB` para impedir que queden rastros de costos o inventarios en equipos compartidos.
+4. **Higiene de caché local:** Al cerrar sesión, expirar el token o detectar `active == false`, la aplicación purga inmediatamente memoria en React, `localStorage`, `sessionStorage`, `caches` e `IndexedDB` (`src/lib/auth/cache-purge.ts`) para impedir que queden rastros de costos o inventarios en equipos compartidos.
+5. **Control compensatorio de revocación de sesión (`ASVS 5.0 L2` sin backend Admin SDK):** Al ser una arquitectura 100 % serverless estática sin Cloud Functions ni servidor con Firebase Admin SDK, no se ejecuta `revokeRefreshTokens()` en backend. Como control compensatorio equivalente para el plano de datos, **cada lectura y escritura en `firestore.rules` consulta en tiempo real `isActiveUser()` contra `users/{uid}`**; por tanto, al desactivar (`active: false`) o eliminar `users/{uid}`, el acceso a toda colección interna queda denegado al instante (`PERMISSION_DENIED`) incluso si el ID token JWT aún no ha expirado, y `AuthContext` fuerza cierre de sesión y purga local. Si en v2 se incorpora un backend/Worker con Firebase Admin SDK, añadir `revokeRefreshTokens(uid)` + Custom Claims.
 
 ---
 
@@ -74,12 +76,14 @@ Dado que el despliegue inicial utiliza **Cloudinary Free** sin servidor backend 
   * Importación Excel: límite de archivo `10 MB`, máximo `5,000` filas, `trim()` en `REF`, rechazo de celdas malformadas.
 * **Prevención XSS:** Cero uso de `dangerouslySetInnerHTML`. Los nombres de productos, observaciones y enlaces de WhatsApp se renderizan como texto escapado por React y parámetros codificados con `encodeURIComponent`.
 * **Exportaciones Excel seguras (Anti-Formula Injection):** Toda celda textual exportada a `.xlsx` que comience por `=`, `+`, `-`, `@`, `\t` o `\r` se antepone automáticamente con `'` mediante helper centralizado y probado unitariamente (`sanitizeSpreadsheetCell`).
-* **Cabeceras de seguridad en `firebase.json` (Hosting):**
+* **Cabeceras de seguridad en `firebase.json` (Hosting — OWASP ASVS 5.0 L2):**
+  * `Strict-Transport-Security: max-age=31536000; includeSubDomains` (**ASVS 5.0 V3.4.1**, obligatorio `>= 1 año` + `includeSubDomains` en `L2`).
   * `X-Content-Type-Options: nosniff`
   * `X-Frame-Options: DENY`
   * `Referrer-Policy: strict-origin-when-cross-origin`
   * `Permissions-Policy: camera=(), microphone=(), geolocation=()`
-  * `Content-Security-Policy` restringiendo `img-src` a `'self'`, `data:`, `blob:` y `https://res.cloudinary.com`, `connect-src` a Firebase + `https://api.cloudinary.com` + `https://res.cloudinary.com` (requerido para incrustar fotos WebP en el Catálogo PDF), `object-src 'none'` y `frame-ancestors 'none'`.
+  * `Content-Security-Policy` restringiendo `img-src` a `'self'`, `data:`, `blob:` y `https://res.cloudinary.com`, `connect-src` a Firebase + `https://api.cloudinary.com` + `https://res.cloudinary.com` (requerido para incrustar fotos WebP en el Catálogo PDF), `object-src 'none'`, `frame-ancestors 'none'`, `base-uri 'self'` y `form-action 'self'`.
+  * **Excepción documentada de CSP L2 (`'unsafe-inline'` en Next.js `output: 'export'`):** Debido a que la exportación estática de Next.js inyecta scripts inline de hidratación sin servidor SSR capaz de emitir *nonces* por solicitud, `firebase.json` mantiene `script-src 'self' 'unsafe-inline'` y `style-src 'self' 'unsafe-inline'` sin `Trusted Types` en v1. Esta excepción se mitiga mediante: (a) cero uso de `dangerouslySetInnerHTML`, `innerHTML` o `eval` en el código fuente, (b) escape por defecto de React + `encodeURIComponent`, (c) validación `Zod` en todas las entradas y lista blanca regex de URLs Cloudinary en `firestore.rules`. **Ruta de endurecimiento v2:** al migrar a Cloudflare Workers con HTML/headers dinámicos o hashes calculados en build, reemplazar `'unsafe-inline'` por hashes/`'strict-dynamic'` y activar `require-trusted-types-for 'script'`.
 
 ---
 

@@ -69,3 +69,12 @@ Elegimos la **Opción 1B — Golden Path A (Next.js Static Export + Firebase Spa
   * **Mitigación:** Cacheo eficiente de catálogo público, consultas paginadas/indexadas y monitoreo mensual; el salto a Blaze es un cambio administrativo sin modificar código.
 * **Trade-off 4 (Consultas analíticas complejas en NoSQL):** Firestore no ofrece `JOIN` ni agregaciones SQL complejas.
   * **Mitigación:** Modelo optimizado por consulta con índices compuestos definidos en `firestore.indexes.json` y campos resumen precalculados en cada factura (`totalUsd`, `totalItems`, `branchId`, `createdAt`) para reportes instantáneos por sucursal y fecha.
+
+---
+
+## 5. Adenda ProDES v4 (2026-12-25) — Regla de Producción Comercial
+
+Al adoptar **ProDES v4** (`arquetipo: "A"`, `bandaPresupuesto: "Banda1_PyME_1_15_USD"`, `asvsLevel: "L2"`), se ratifica la decisión arquitectónica para **Staging/UAT** (`bebop-montemar-staging` sobre Firebase Spark + Cloudinary Free a `\$0/mes`), pero se establece como requisito obligatorio para **Producción comercial (`bebop-montemar-prod`)**:
+1. **Prohibido Firebase Spark en Producción comercial:** `bebop-montemar-prod` debe operar en **Firebase Blaze** con **backups automáticos + PITR 7 días** y **Budget Alert** al 50 %, 80 % y 100 % de `\$5 USD/mes` (alineado con `docs/06_RUNBOOK_HANDOFF.md`).
+2. **Multimedia de Producción:** provisionar bucket aislado en **Cloudflare R2** (`bebop-montemar-media`, \$0 egreso) o preset Cloudinary endurecido `montemar/prod/` detrás de `MediaStorageAdapter`.
+3. **Cabeceras ASVS 5.0 L2:** `Strict-Transport-Security: max-age=31536000; includeSubDomains` obligatorio en `firebase.json`.

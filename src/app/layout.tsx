@@ -1,6 +1,7 @@
 import type { Metadata, Viewport } from "next";
 import { Playfair_Display, Plus_Jakarta_Sans } from "next/font/google";
 import type { ReactNode } from "react";
+import { PwaRegistrar } from "@/components/pwa/PwaRegistrar";
 import { AuthProvider } from "@/contexts/AuthContext";
 import "./globals.css";
 
@@ -21,6 +22,25 @@ const jakarta = Plus_Jakarta_Sans({
 export const metadata: Metadata = {
   title: "Montemar Parfums",
   description: "Catálogo oficial de Montemar Parfums",
+  manifest: "/manifest.webmanifest",
+  appleWebApp: {
+    capable: true,
+    statusBarStyle: "default",
+    title: "Montemar",
+  },
+  icons: {
+    icon: [
+      { url: "/icons/icon-192.png", sizes: "192x192", type: "image/png" },
+      { url: "/icons/icon-512.png", sizes: "512x512", type: "image/png" },
+    ],
+    apple: [
+      {
+        url: "/icons/apple-touch-icon.png",
+        sizes: "180x180",
+        type: "image/png",
+      },
+    ],
+  },
 };
 
 export const viewport: Viewport = {
@@ -36,7 +56,8 @@ export default function RootLayout({
 }>) {
   return (
     <html lang="es" className={`${playfair.variable} ${jakarta.variable}`}>
-      <body className="min-h-screen bg-canvas text-text-primary antialiased">
+      <body className="min-h-screen min-h-dvh bg-canvas text-text-primary antialiased">
+        <PwaRegistrar />
         <AuthProvider>{children}</AuthProvider>
       </body>
     </html>

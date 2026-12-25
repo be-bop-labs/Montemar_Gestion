@@ -2,7 +2,10 @@
 
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { AlertCircle, Loader2, X } from "lucide-react";
-import type { AdminInventoryRecord } from "@/lib/inventory/inventory-helpers";
+import {
+  isPackagingCategory,
+  type AdminInventoryRecord,
+} from "@/lib/inventory/inventory-helpers";
 import {
   getDefaultUnitTypeForCategory,
   toStorageQuantity,
@@ -124,12 +127,13 @@ export function QuickInventoryProductModal({
     try {
       const created = await saveInventoryProduct({
         existingItemId: null,
+        precioBaseUsd: null,
         precio1Usd: parsedPrice,
         actorUid,
         itemInput: {
           ref: trimmedRef,
-          nombreReal: category === "ENVASE" ? "" : trimmedName,
-          nombreIber: category === "ENVASE" ? trimmedName : "",
+          nombreReal: trimmedName,
+          nombreIber: isPackagingCategory(category) ? trimmedName : "",
           brand: "",
           category,
           subCategory: null,
@@ -269,8 +273,12 @@ export function QuickInventoryProductModal({
                 category === "ESENCIA"
                   ? "Ej. 212 VIP MEN"
                   : category === "ENVASE"
-                    ? "Ej. BOTELLA LUJO 100ML"
-                    : "Ej. Khamrah Eau de Parfum"
+                    ? "Ej. Envase Initio 100ml"
+                    : category === "ESTUCHE"
+                      ? "Ej. Estuche BTM003"
+                      : category === "SPLASH"
+                        ? "Ej. Splash BMZ002"
+                        : "Ej. Khamrah Eau de Parfum"
               }
               className="mt-1.5 min-h-11 w-full rounded-lg border border-border-subtle bg-surface px-3.5 text-sm text-text-primary focus:border-brand-primary focus:outline-none"
             />

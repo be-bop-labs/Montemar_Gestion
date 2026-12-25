@@ -25,6 +25,7 @@ import {
   filterAdminInventory,
   formatUnitCostUsd,
   getInventoryDisplayName,
+  isPackagingCategory,
   listEnvaseSubCategories,
   parseInventoryStatusFilterParam,
   parseInventoryStockFilterParam,
@@ -56,6 +57,8 @@ const CATEGORY_SEGMENTS: ReadonlyArray<{
   { key: "ENVASE", label: "Envases" },
   { key: "ORIGINAL", label: "Originales" },
   { key: "REPLICA", label: "Réplicas" },
+  { key: "SPLASH", label: "Splash" },
+  { key: "ESTUCHE", label: "Estuches" },
 ];
 
 function ItemStatusBadge({ active }: { active: boolean }) {
@@ -72,7 +75,7 @@ function ItemStatusBadge({ active }: { active: boolean }) {
 
 function getItemSecondaryMeta(item: InventoryItem): string {
   const parts: string[] = [];
-  if (item.category === "ENVASE") {
+  if (isPackagingCategory(item.category)) {
     if (item.subCategory) parts.push(item.subCategory);
     if (item.capacityMl) parts.push(`${item.capacityMl} ml`);
   } else {
@@ -588,8 +591,20 @@ function AdminInventarioContent() {
                             )}
                           </div>
                         </td>
-                        <td className="tabular-nums whitespace-nowrap px-4 py-3.5 text-right font-medium text-text-primary">
-                          {formatUnitCostUsd(cost?.precio1Usd, item.unitType)}
+                        <td className="tabular-nums whitespace-nowrap px-4 py-3.5 text-right">
+                          <div className="font-medium text-text-primary">
+                            {formatUnitCostUsd(cost?.precio1Usd, item.unitType)}
+                          </div>
+                          {cost?.precioBaseUsd !== null &&
+                            cost?.precioBaseUsd !== undefined && (
+                              <div className="text-xs text-text-secondary">
+                                Base{" "}
+                                {formatUnitCostUsd(
+                                  cost.precioBaseUsd,
+                                  item.unitType,
+                                )}
+                              </div>
+                            )}
                         </td>
                         <td className="px-4 py-3.5">
                           <ItemStatusBadge active={item.active} />
@@ -678,8 +693,20 @@ function AdminInventarioContent() {
                           </p>
                         )}
                       </div>
-                      <div className="shrink-0 font-semibold text-text-primary">
-                        {formatUnitCostUsd(cost?.precio1Usd, item.unitType)}
+                      <div className="shrink-0 text-right">
+                        <div className="font-semibold text-text-primary">
+                          {formatUnitCostUsd(cost?.precio1Usd, item.unitType)}
+                        </div>
+                        {cost?.precioBaseUsd !== null &&
+                          cost?.precioBaseUsd !== undefined && (
+                            <div className="text-xs text-text-secondary">
+                              Base{" "}
+                              {formatUnitCostUsd(
+                                cost.precioBaseUsd,
+                                item.unitType,
+                              )}
+                            </div>
+                          )}
                       </div>
                     </div>
                   </button>

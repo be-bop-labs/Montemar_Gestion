@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { isPackagingCategory } from "@/lib/inventory/inventory-helpers";
 import {
   capacityMlSchema,
   cloudinaryImageUrlSchema,
@@ -154,21 +155,21 @@ export const catalogItemUpdateInputSchema = z
     }
   })
   .transform((data) => {
-    const isEnvase = data.category === "ENVASE";
+    const isPackaging = isPackagingCategory(data.category);
     const isEsencia = data.category === "ESENCIA";
 
     return {
       ...data,
-      brand: isEnvase ? "" : data.brand,
-      gender: isEnvase ? null : data.gender,
+      brand: isPackaging ? "" : data.brand,
+      gender: isPackaging ? null : data.gender,
       capacityMl: isEsencia ? null : data.capacityMl,
-      olfactoryFamily: isEnvase ? null : data.olfactoryFamily,
-      aromaDescription: isEnvase ? "" : data.aromaDescription,
-      topNotes: isEnvase ? "" : data.topNotes,
-      heartNotes: isEnvase ? "" : data.heartNotes,
-      baseNotes: isEnvase ? "" : data.baseNotes,
-      intensity: isEnvase ? null : data.intensity,
-      occasion: isEnvase ? null : data.occasion,
+      olfactoryFamily: isPackaging ? null : data.olfactoryFamily,
+      aromaDescription: isPackaging ? "" : data.aromaDescription,
+      topNotes: isPackaging ? "" : data.topNotes,
+      heartNotes: isPackaging ? "" : data.heartNotes,
+      baseNotes: isPackaging ? "" : data.baseNotes,
+      intensity: isPackaging ? null : data.intensity,
+      occasion: isPackaging ? null : data.occasion,
     };
   });
 

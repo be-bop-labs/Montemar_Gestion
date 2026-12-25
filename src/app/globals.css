@@ -1,6 +1,7 @@
 @import "tailwindcss";
 
 :root {
+  color-scheme: light;
   --bg-canvas: #faf9f6;
   --bg-surface: #ffffff;
   --bg-surface-muted: #f3f1ec;
@@ -13,6 +14,23 @@
   --brand-accent: #eac559;
   --brand-accent-text: #8c6b14;
   --brand-accent-soft: #fdf8e7;
+}
+
+@supports (color: oklch(0% 0 0)) {
+  :root {
+    --bg-canvas: oklch(98.2% 0.005 90);
+    --bg-surface: oklch(100% 0 0);
+    --bg-surface-muted: oklch(95.7% 0.008 90);
+    --border-subtle: oklch(91.7% 0.011 90);
+    --text-primary: oklch(20.1% 0.014 155);
+    --text-secondary: oklch(49.5% 0.012 155);
+
+    --brand-primary: oklch(23.2% 0.056 151);
+    --brand-primary-hover: oklch(31.8% 0.072 151);
+    --brand-accent: oklch(83.6% 0.132 90);
+    --brand-accent-text: oklch(54.8% 0.106 86);
+    --brand-accent-soft: oklch(97.9% 0.025 94);
+  }
 }
 
 @theme inline {
@@ -50,4 +68,18 @@ body {
 
 .no-scrollbar::-webkit-scrollbar {
   display: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
 }

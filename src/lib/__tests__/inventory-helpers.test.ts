@@ -18,6 +18,7 @@ function makeRecord(
   overrides: Partial<AdminInventoryRecord["item"]> & {
     id: string;
     ref: string;
+    precioBaseUsd?: number | null;
     precio1Usd?: number;
   },
 ): AdminInventoryRecord {
@@ -55,6 +56,7 @@ function makeRecord(
         ? {
             itemId: overrides.id,
             ref: overrides.ref,
+            precioBaseUsd: overrides.precioBaseUsd ?? null,
             precio1Usd: overrides.precio1Usd,
             unitType,
             currency: "USD",
@@ -128,6 +130,8 @@ describe("Helpers de módulo Admin de Inventario Bodega (T2.3)", () => {
       ENVASE: 2,
       ORIGINAL: 1,
       REPLICA: 0,
+      SPLASH: 0,
+      ESTUCHE: 0,
     });
 
     expect(listEnvaseSubCategories(sampleRecords)).toEqual([
@@ -297,6 +301,7 @@ describe("Helpers de módulo Admin de Inventario Bodega (T2.3)", () => {
         },
         costPayload: {
           ref: `ITEM-${idx}`,
+          precioBaseUsd: 1.04,
           precio1Usd: 1.25,
           unitType: "UNIT",
           currency: "USD",

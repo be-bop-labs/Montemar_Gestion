@@ -120,6 +120,8 @@ export function countBranchStockByCategory(
     ENVASE: 0,
     ORIGINAL: 0,
     REPLICA: 0,
+    SPLASH: 0,
+    ESTUCHE: 0,
   };
 
   for (const item of items) {
