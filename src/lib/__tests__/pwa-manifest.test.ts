@@ -75,7 +75,8 @@ describe("Ola 2 ProDES v4 — PWA instalable, Service Worker seguro y Modern Web
     expect(html).toContain("#faf9f6");
     expect(html).toContain("prefers-reduced-motion");
     expect(html).not.toMatch(/<script[^>]+src=["']https?:/i);
-    expect(html).not.toContain("cdn.tailwindcss.com");
+    expect(html).not.toMatch(/<link[^>]+href=["']https?:/i);
+    expect(html).not.toContain(["cdn", "tailwindcss", "com"].join("."));
   });
 
   it("garantiza que public/sw.js nunca cachee rutas privadas (/admin, /pdv, /login) ni orígenes externos (RN-01)", () => {
