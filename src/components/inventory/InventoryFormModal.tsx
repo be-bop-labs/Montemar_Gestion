@@ -14,6 +14,7 @@ import {
 import { StockAlertBadge } from "@/components/inventory/StockAlertBadge";
 import {
   getInventoryDisplayName,
+  isPackagingCategory,
   type AdminInventoryRecord,
 } from "@/lib/inventory/inventory-helpers";
 import {
@@ -63,10 +64,11 @@ type EditModalTab = "details" | "stock";
 
 const ENVASE_SUBCATEGORY_SUGGESTIONS = [
   "BOTELLAS",
-  "SPLASH",
-  "ESTUCHE",
-  "TIRA OLFATIVA",
-  "GRAFADORA",
+  "LUJO",
+  "BASICO",
+  "CON CAJA",
+  "ROLL ON",
+  "PERFUMERO",
 ] as const;
 
 const MOVEMENT_TYPE_LABELS: Record<BodegaMovement["type"], string> = {
@@ -98,6 +100,11 @@ export function InventoryFormModal({
     existingItem?.subCategory ?? "",
   );
   const [brand, setBrand] = useState(existingItem?.brand ?? "");
+  const [precioBaseInput, setPrecioBaseInput] = useState(
+    record?.cost && record.cost.precioBaseUsd !== null
+      ? String(record.cost.precioBaseUsd)
+      : "",
+  );
   const [precio1Input, setPrecio1Input] = useState(
     record?.cost ? String(record.cost.precio1Usd) : "",
   );
@@ -151,7 +158,8 @@ export function InventoryFormModal({
   const [saving, setSaving] = useState(false);
 
   const unitType = getDefaultUnitTypeForCategory(category);
-  const supportsOlfactoryProfile = category !== "ENVASE";
+  const isPackaging = isPackagingCategory(category);
+  const supportsOlfactoryProfile = !isPackaging;
 
   // Estado para pestaña "Stock y Entradas" (solo en modo edición)
   const [currentStockBodega, setCurrentStockBodega] = useState(
@@ -270,6 +278,16 @@ export function InventoryFormModal({
     event.preventDefault();
     setError(null);
 
+    let parsedPrecioBase: number | null = null;
+    if (precioBaseInput.trim().length > 0) {
+      const candidateBase = Number(precioBaseInput.trim().replace(",", "."));
+      if (!Number.isFinite(candidateBase) || candidateBase < 0) {
+        setError("Ingresa un PRECIO BASE válido mayor o igual a 0.");
+        return;
+      }
+      parsedPrecioBase = candidateBase;
+    }
+
     const parsedPrice = Number(precio1Input.trim().replace(",", "."));
     if (
       precio1Input.trim().length === 0 ||
@@ -329,22 +347,23 @@ export function InventoryFormModal({
     try {
       await saveInventoryProduct({
         existingItemId: existingItem?.id ?? null,
+        precioBaseUsd: parsedPrecioBase,
         precio1Usd: parsedPrice,
         actorUid,
         itemInput: {
           ref,
           nombreReal,
           nombreIber,
-          brand: category === "ENVASE" ? "" : brand,
+          brand: isPackaging ? "" : brand,
           category,
           subCategory:
-            category === "ENVASE" && subCategory.trim().length > 0
+            isPackaging && subCategory.trim().length > 0
               ? subCategory.trim().toUpperCase()
               : null,
           unitType,
           stockBodega,
           minStockBodega: parsedMinStock,
-          gender: category === "ENVASE" ? null : gender || null,
+          gender: isPackaging ? null : gender || null,
           capacityMl: category === "ESENCIA" ? null : capacityMl,
           olfactoryFamily: supportsOlfactoryProfile
             ? olfactoryFamily || null
@@ -766,12 +785,12 @@ export function InventoryFormModal({
                 htmlFor="inv-nombre-real"
                 className="block text-sm font-medium text-text-primary"
               >
-                {category === "ENVASE" ? "Nombre comercial (opcional)" : "Nombre comercial"}
+                {isPackaging ? "Nombre comercial (opcional)" : "Nombre comercial"}
               </label>
               <input
                 id="inv-nombre-real"
                 type="text"
-                required={category !== "ENVASE"}
+                required={!isPackaging}
                 disabled={saving}
                 value={nombreReal}
                 onChange={(e) => setNombreReal(e.target.value)}
@@ -779,8 +798,12 @@ export function InventoryFormModal({
                   category === "ESENCIA"
                     ? "Ej. 212 VIP MEN"
                     : category === "ENVASE"
-                      ? "Opcional"
-                      : "Ej. Khamrah Eau de Parfum"
+                      ? "Ej. Envase Initio 100ml"
+                      : category === "ESTUCHE"
+                        ? "Ej. Estuche BTM003"
+                        : category === "SPLASH"
+                          ? "Ej. Splash BMZ002"
+                          : "Ej. Khamrah Eau de Parfum"
                 }
                 className="mt-1.5 min-h-11 w-full rounded-lg border border-border-subtle bg-surface px-3.5 text-sm text-text-primary focus:border-brand-primary focus:outline-none"
               />
@@ -791,24 +814,52 @@ export function InventoryFormModal({
                 htmlFor="inv-nombre-iber"
                 className="block text-sm font-medium text-text-primary"
               >
-                {category === "ENVASE"
+                {isPackaging
                   ? "Tipo / Nombre Iber"
                   : "Nombre Iber / Proveedor"}
               </label>
               <input
                 id="inv-nombre-iber"
                 type="text"
-                required={category === "ENVASE"}
+                required={isPackaging && nombreReal.trim().length === 0}
                 disabled={saving}
                 value={nombreIber}
                 onChange={(e) => setNombreIber(e.target.value)}
-                placeholder={category === "ENVASE" ? "BOTELLAS" : "Opcional"}
+                placeholder={
+                  category === "ENVASE"
+                    ? "BOTELLAS"
+                    : category === "ESTUCHE"
+                      ? "ESTUCHE"
+                      : "Opcional"
+                }
                 className="mt-1.5 min-h-11 w-full rounded-lg border border-border-subtle bg-surface px-3.5 text-sm text-text-primary focus:border-brand-primary focus:outline-none"
               />
             </div>
           </div>
 
-          <div className="grid gap-4 sm:grid-cols-3">
+          <div className="grid gap-4 sm:grid-cols-2">
+            <div>
+              <label
+                htmlFor="inv-precio-base"
+                className="block text-sm font-medium text-text-primary"
+              >
+                {unitType === "GRAM"
+                  ? "PRECIO BASE (USD / kg · opcional)"
+                  : "PRECIO BASE (USD / Und · opcional)"}
+              </label>
+              <input
+                id="inv-precio-base"
+                type="number"
+                step="0.0001"
+                min="0"
+                disabled={saving}
+                value={precioBaseInput}
+                onChange={(e) => setPrecioBaseInput(e.target.value)}
+                placeholder={unitType === "GRAM" ? "34.50" : "0.64"}
+                className="tabular-nums mt-1.5 min-h-11 w-full rounded-lg border border-border-subtle bg-surface px-3.5 text-sm text-text-primary focus:border-brand-primary focus:outline-none"
+              />
+            </div>
+
             <div>
               <label
                 htmlFor="inv-precio1"
@@ -827,12 +878,14 @@ export function InventoryFormModal({
                 disabled={saving}
                 value={precio1Input}
                 onChange={(e) => setPrecio1Input(e.target.value)}
-                placeholder={unitType === "GRAM" ? "34.50" : "0.64"}
+                placeholder={unitType === "GRAM" ? "41.40" : "0.77"}
                 className="tabular-nums mt-1.5 min-h-11 w-full rounded-lg border border-border-subtle bg-surface px-3.5 text-sm text-text-primary focus:border-brand-primary focus:outline-none"
               />
             </div>
+          </div>
 
-            {category === "ENVASE" ? (
+          <div className="grid gap-4 sm:grid-cols-2">
+            {isPackaging ? (
               <div>
                 <label
                   htmlFor="inv-subcat"
@@ -847,7 +900,7 @@ export function InventoryFormModal({
                   disabled={saving}
                   value={subCategory}
                   onChange={(e) => setSubCategory(e.target.value)}
-                  placeholder="BOTELLAS"
+                  placeholder={category === "ESTUCHE" ? "ESTUCHE" : "BOTELLAS"}
                   className="mt-1.5 min-h-11 w-full rounded-lg border border-border-subtle bg-surface px-3.5 text-sm uppercase text-text-primary focus:border-brand-primary focus:outline-none"
                 />
                 <datalist id="envase-subcat-list">
@@ -925,7 +978,9 @@ export function InventoryFormModal({
             )}
           </div>
 
-          {(category === "ORIGINAL" || category === "REPLICA") && (
+          {(category === "ORIGINAL" ||
+            category === "REPLICA" ||
+            category === "SPLASH") && (
             <div className="grid gap-4 sm:grid-cols-2">
               <div>
                 <label

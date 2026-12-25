@@ -168,6 +168,7 @@ describe("Validadores Zod del dominio de inventario y segregación RN-01 (T2.1)"
       stockBodega: 2500,
       olfactoryFamily: "FLORAL",
       // Simula un objeto contaminado accidentalmente con campos financieros
+      precioBaseUsd: 28.75,
       precio1Usd: 34.5,
       costUsd: 34.5,
     } as unknown);
@@ -220,15 +221,34 @@ describe("Validadores Zod del dominio de inventario y segregación RN-01 (T2.1)"
     ).toBe(true);
   });
 
-  it("valida inventoryCostInputSchema y bodegaEntryInputSchema (HU-2.2)", () => {
+  it("valida inventoryCostInputSchema (precioBaseUsd + precio1Usd) y bodegaEntryInputSchema (HU-2.2)", () => {
     const cost = inventoryCostInputSchema.parse({
       ref: " TIRA ",
       precio1Usd: 0.0027396544,
       unitType: "UNIT",
     });
     expect(cost.ref).toBe("TIRA");
+    expect(cost.precioBaseUsd).toBeNull();
     expect(cost.precio1Usd).toBe(0.0027);
     expect(cost.currency).toBe("USD");
+
+    const dualCost = inventoryCostInputSchema.parse({
+      ref: "2006666",
+      precioBaseUsd: 34.5,
+      precio1Usd: 41.4,
+      unitType: "GRAM",
+    });
+    expect(dualCost.precioBaseUsd).toBe(34.5);
+    expect(dualCost.precio1Usd).toBe(41.4);
+
+    expect(
+      inventoryCostInputSchema.safeParse({
+        ref: "2006666",
+        precioBaseUsd: -0.5,
+        precio1Usd: 41.4,
+        unitType: "GRAM",
+      }).success,
+    ).toBe(false);
 
     expect(
       inventoryCostInputSchema.safeParse({

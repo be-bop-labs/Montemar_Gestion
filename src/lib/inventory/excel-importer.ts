@@ -95,6 +95,7 @@ type CanonicalColumnKey =
   | "ref"
   | "nombreIber"
   | "nombreReal"
+  | "precioBase"
   | "precio1"
   | "category"
   | "subCategory"
@@ -153,10 +154,17 @@ const HEADER_ALIAS_MAP: Record<string, CanonicalColumnKey> = {
   "PRECIO 1": "precio1",
   PRECIO1: "precio1",
   "PRECIO 1 USD": "precio1",
-  "PRECIO BASE": "precio1",
-  "PRECIO BASE USD": "precio1",
+  "PRECIO 1 +20%": "precio1",
+  "PRECIO 1 + 20%": "precio1",
+  "PRECIO 1 20%": "precio1",
+  "PRECIO DESPACHO": "precio1",
+  "PRECIO INTERNO": "precio1",
   PRECIO: "precio1",
-  "COSTO USD": "precio1",
+  "PRECIO BASE": "precioBase",
+  "PRECIO BASE USD": "precioBase",
+  "COSTO BASE": "precioBase",
+  "COSTO PROVEEDOR": "precioBase",
+  "COSTO USD": "precioBase",
 
   // Columnas de plantilla extendida
   CATEGORIA: "category",
@@ -229,6 +237,11 @@ const CATEGORY_ALIASES: Record<string, InventoryCategory> = {
   REPLICAS: "REPLICA",
   "PERFUME REPLICA": "REPLICA",
   "PERFUMES REPLICAS": "REPLICA",
+  SPLASH: "SPLASH",
+  "BODY SPLASH": "SPLASH",
+  BODYS: "SPLASH",
+  ESTUCHE: "ESTUCHE",
+  ESTUCHES: "ESTUCHE",
 };
 
 const GENDER_ALIASES: Record<string, ProductGender> = {
@@ -600,7 +613,8 @@ function detectHeaderRow(worksheet: ExcelJS.Worksheet): DetectedHeaderLayout {
     });
 
     const hasRef = columnByKey.has("ref");
-    const hasPrice = columnByKey.has("precio1");
+    const hasPrice =
+      columnByKey.has("precio1") || columnByKey.has("precioBase");
     const hasName =
       columnByKey.has("nombreIber") || columnByKey.has("nombreReal");
 
@@ -629,11 +643,13 @@ function createEmptyCategoryCounter(): Record<InventoryCategory, number> {
     ENVASE: 0,
     ORIGINAL: 0,
     REPLICA: 0,
+    SPLASH: 0,
+    ESTUCHE: 0,
   };
 }
 
 /**
- * Lee y valida un archivo `.xlsx` en memoria mediante `exceljs` (sin `xlsx@0.18.5`).
+ * Lee y valida un archivo `.xlsx` en memoria mediante `exceljs` (sin SheetJS legacy vulnerable).
  * Compatible directamente con `Inventario.xlsx` (4 columnas) y con la plantilla
  * extendida de 4 líneas comerciales + perfil olfativo.
  */
@@ -755,15 +771,39 @@ export async function previewExcelImport(
     const nombreIber = cellToTrimmedString(nombreIberCell);
     const nombreReal = cellToTrimmedString(nombreRealCell);
 
-    const priceCell = getCell(row, "precio1");
-    const priceParsed = parseNumericCell(priceCell, "PRECIO 1");
+    const hasPrecio1Col = headerLayout.columnByKey.has("precio1");
+    const hasPrecioBaseCol = headerLayout.columnByKey.has("precioBase");
+
+    let precioBaseUsd: number | null = null;
+    if (hasPrecioBaseCol) {
+      const baseCell = getCell(row, "precioBase");
+      if (baseCell.kind !== "empty") {
+        const baseParsed = parseNumericCell(baseCell, "PRECIO BASE");
+        if (!baseParsed.ok) {
+          rowErrors.push(baseParsed.error);
+        } else if (baseParsed.value < 0) {
+          rowErrors.push("PRECIO BASE no puede ser negativo.");
+        } else {
+          precioBaseUsd = roundUnitCostUsd(baseParsed.value);
+        }
+      } else if (!hasPrecio1Col) {
+        rowErrors.push("PRECIO BASE es obligatorio.");
+      }
+    }
+
     let precio1Usd = 0;
-    if (!priceParsed.ok) {
-      rowErrors.push(priceParsed.error);
-    } else if (priceParsed.value < 0) {
-      rowErrors.push("PRECIO 1 no puede ser negativo.");
-    } else {
-      precio1Usd = roundUnitCostUsd(priceParsed.value);
+    if (hasPrecio1Col) {
+      const priceCell = getCell(row, "precio1");
+      const priceParsed = parseNumericCell(priceCell, "PRECIO 1");
+      if (!priceParsed.ok) {
+        rowErrors.push(priceParsed.error);
+      } else if (priceParsed.value < 0) {
+        rowErrors.push("PRECIO 1 no puede ser negativo.");
+      } else {
+        precio1Usd = roundUnitCostUsd(priceParsed.value);
+      }
+    } else if (precioBaseUsd !== null) {
+      precio1Usd = precioBaseUsd;
     }
 
     // Determinación de categoría (explícita o auto-clasificación Inventario.xlsx)
@@ -781,10 +821,19 @@ export async function previewExcelImport(
       } else {
         category = mappedCategory;
       }
+    } else if (nombreReal.length > 0) {
+      // Regla de auto-clasificación Inventario.xlsx:
+      // Esencia si trae NOMBRE REAL comercial; Splash/Estuche por NOMBRE IBER; resto Envase.
+      category = "ESENCIA";
     } else {
-      // Regla de auto-clasificación Inventario.xlsx (4 columnas):
-      // Esencia si trae NOMBRE REAL comercial; Envase/Insumo si NOMBRE REAL viene vacío.
-      category = nombreReal.length > 0 ? "ESENCIA" : "ENVASE";
+      const iberToken = normalizeToken(nombreIber);
+      if (iberToken === "SPLASH" || iberToken === "BODY SPLASH") {
+        category = "SPLASH";
+      } else if (iberToken === "ESTUCHE" || iberToken === "ESTUCHES") {
+        category = "ESTUCHE";
+      } else {
+        category = "ENVASE";
+      }
     }
 
     const unitType = getDefaultUnitTypeForCategory(category);
@@ -834,7 +883,10 @@ export async function previewExcelImport(
       } else {
         capacityMl = capParsed.value;
       }
-    } else if (category === "ENVASE" && ref.length > 0) {
+    } else if (
+      (category === "ENVASE" || category === "SPLASH") &&
+      ref.length > 0
+    ) {
       capacityMl = extractCapacityMlFromRef(ref);
     }
 
@@ -1038,6 +1090,7 @@ export async function previewExcelImport(
 
       const costValidation = inventoryCostInputSchema.safeParse({
         ref,
+        precioBaseUsd,
         precio1Usd,
         unitType,
         currency: "USD",
@@ -1341,8 +1394,9 @@ export function resolveExcelImportDuplicates(
 }
 
 /**
- * Genera en memoria una plantilla `.xlsx` extendida con las 4 líneas comerciales
- * y campos olfativos oficiales de Montemar Parfums (reutilizable en T2.3 y tests).
+ * Genera en memoria una plantilla `.xlsx` extendida con las 6 líneas comerciales,
+ * doble precio interno (`PRECIO BASE` + `PRECIO 1`) y campos olfativos oficiales
+ * de Montemar Parfums (reutilizable en T2.3 y tests).
  */
 export async function buildExtendedTemplateWorkbook(): Promise<ArrayBuffer> {
   const workbook = new ExcelJS.Workbook();
@@ -1352,6 +1406,7 @@ export async function buildExtendedTemplateWorkbook(): Promise<ArrayBuffer> {
     "REF",
     "NOMBRE IBER",
     "NOMBRE REAL",
+    "PRECIO BASE",
     "PRECIO 1",
     "CATEGORIA",
     "SUBCATEGORIA",
@@ -1377,6 +1432,7 @@ export async function buildExtendedTemplateWorkbook(): Promise<ArrayBuffer> {
     "ADRIANA",
     "212 CH",
     34.5,
+    41.4,
     "Esencia",
     "",
     "Carolina Herrera",
@@ -1399,8 +1455,9 @@ export async function buildExtendedTemplateWorkbook(): Promise<ArrayBuffer> {
   sheet.addRow([
     "LZ-698-100ML",
     "BOTELLAS",
-    "",
-    1.4,
+    "Envase Initio 100ml",
+    1.398,
+    1.68,
     "Envase",
     "BOTELLAS",
     "",
@@ -1424,6 +1481,7 @@ export async function buildExtendedTemplateWorkbook(): Promise<ArrayBuffer> {
     "ORIG-LAT-001",
     "LATTAFA KHAMRAH",
     "Khamrah Eau de Parfum",
+    26.67,
     32.0,
     "Perfume Original",
     "",
@@ -1448,6 +1506,7 @@ export async function buildExtendedTemplateWorkbook(): Promise<ArrayBuffer> {
     "REP-PDR-001",
     "PERFUM DI ROMA",
     "Sauvage Luxury Collection",
+    7.92,
     9.5,
     "Réplica",
     "",
@@ -1465,6 +1524,56 @@ export async function buildExtendedTemplateWorkbook(): Promise<ArrayBuffer> {
     24,
     5,
     18.0,
+    "No",
+  ]);
+
+  sheet.addRow([
+    "BMZ002",
+    "SPLASH",
+    "Splash BMZ002",
+    1.8,
+    2.16,
+    "Splash",
+    "",
+    "",
+    "Dama",
+    250,
+    "Frutal",
+    "",
+    "",
+    "",
+    "",
+    "",
+    "",
+    "",
+    30,
+    5,
+    "",
+    "No",
+  ]);
+
+  sheet.addRow([
+    "BTM003",
+    "ESTUCHE",
+    "Estuche BTM003",
+    2.0,
+    2.4,
+    "Estuche",
+    "",
+    "",
+    "",
+    "",
+    "",
+    "",
+    "",
+    "",
+    "",
+    "",
+    "",
+    "",
+    20,
+    5,
+    "",
     "No",
   ]);
 

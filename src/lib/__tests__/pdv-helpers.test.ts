@@ -179,6 +179,8 @@ describe("T3.3 — Helpers operativos del panel PDV (cero campos monetarios — 
       ENVASE: 1,
       ORIGINAL: 0,
       REPLICA: 0,
+      SPLASH: 0,
+      ESTUCHE: 0,
     });
 
     expect(

@@ -1,4 +1,7 @@
-import { getInventoryDisplayName } from "@/lib/inventory/inventory-helpers";
+import {
+  getInventoryDisplayName,
+  isPackagingCategory,
+} from "@/lib/inventory/inventory-helpers";
 import { roundUsd } from "@/lib/inventory/units-and-money";
 import type {
   AdminCatalogFilterOptions,
@@ -94,7 +97,7 @@ export function buildCatalogPublicPayload(
     >
   > = {},
 ): CatalogPublicPayload {
-  const isEnvase = item.category === "ENVASE";
+  const isPackaging = isPackagingCategory(item.category);
   const isEsencia = item.category === "ESENCIA";
 
   const rawPrice =
@@ -115,9 +118,9 @@ export function buildCatalogPublicPayload(
   return {
     ref: item.ref,
     displayName,
-    brand: isEnvase ? "" : (overrides.brand ?? item.brand).trim(),
+    brand: isPackaging ? "" : (overrides.brand ?? item.brand).trim(),
     category: item.category,
-    gender: isEnvase
+    gender: isPackaging
       ? null
       : overrides.gender !== undefined
         ? overrides.gender
@@ -127,25 +130,27 @@ export function buildCatalogPublicPayload(
       : overrides.capacityMl !== undefined
         ? overrides.capacityMl
         : item.capacityMl,
-    olfactoryFamily: isEnvase
+    olfactoryFamily: isPackaging
       ? null
       : overrides.olfactoryFamily !== undefined
         ? overrides.olfactoryFamily
         : item.olfactoryFamily,
-    aromaDescription: isEnvase
+    aromaDescription: isPackaging
       ? ""
       : (overrides.aromaDescription ?? item.aromaDescription).trim(),
-    topNotes: isEnvase ? "" : (overrides.topNotes ?? item.topNotes).trim(),
-    heartNotes: isEnvase
+    topNotes: isPackaging ? "" : (overrides.topNotes ?? item.topNotes).trim(),
+    heartNotes: isPackaging
       ? ""
       : (overrides.heartNotes ?? item.heartNotes).trim(),
-    baseNotes: isEnvase ? "" : (overrides.baseNotes ?? item.baseNotes).trim(),
-    intensity: isEnvase
+    baseNotes: isPackaging
+      ? ""
+      : (overrides.baseNotes ?? item.baseNotes).trim(),
+    intensity: isPackaging
       ? null
       : overrides.intensity !== undefined
         ? overrides.intensity
         : item.intensity,
-    occasion: isEnvase
+    occasion: isPackaging
       ? null
       : overrides.occasion !== undefined
         ? overrides.occasion
@@ -225,6 +230,8 @@ export function countCatalogByCategory(
     REPLICA: 0,
     ENVASE: 0,
     ESENCIA: 0,
+    SPLASH: 0,
+    ESTUCHE: 0,
   };
 
   for (const record of records) {
@@ -252,7 +259,7 @@ export function summarizeAdminCatalog(
     if (record.isPublished) publishedCount++;
     if (record.imageUrl.trim().length > 0) withImageCount++;
     if (
-      record.item.category !== "ENVASE" &&
+      !isPackagingCategory(record.item.category) &&
       hasOlfactoryProfile(record.catalog ?? record.item)
     ) {
       withOlfactoryCount++;

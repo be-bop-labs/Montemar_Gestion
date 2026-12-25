@@ -8,6 +8,7 @@ import {
   buildProductWhatsappUrl,
   shouldDisplayPublicPrice,
 } from "@/lib/catalog/public-catalog-helpers";
+import { isPackagingCategory } from "@/lib/inventory/inventory-helpers";
 import type { CatalogPublicItem, PublicBrandSettings } from "@/types/catalog";
 import {
   FRAGRANCE_INTENSITY_LABELS,
@@ -42,7 +43,7 @@ export function ProductDetailModal({
 
   const showPrice = shouldDisplayPublicPrice(item, settings);
   const whatsappUrl = buildProductWhatsappUrl(item, settings);
-  const isEnvase = item.category === "ENVASE";
+  const isPackaging = isPackagingCategory(item.category);
   const isEsencia = item.category === "ESENCIA";
   const showVisualPanel = item.imageUrl.length > 0 || !isEsencia;
 
@@ -60,7 +61,7 @@ export function ProductDetailModal({
   }, [onClose, zoomOpen]);
 
   const specRows: EditorialSpecRow[] = [];
-  if (!isEnvase) {
+  if (!isPackaging) {
     if (item.topNotes.trim().length > 0) {
       specRows.push({ label: "Salida", value: item.topNotes.trim() });
     }
@@ -93,7 +94,7 @@ export function ProductDetailModal({
 
   const metaTags: string[] = [];
   if (item.gender) metaTags.push(PRODUCT_GENDER_LABELS[item.gender]);
-  if (!isEnvase && item.capacityMl !== null) {
+  if (!isPackaging && item.capacityMl !== null) {
     metaTags.push(`${item.capacityMl} ml`);
   }
 
@@ -155,7 +156,7 @@ export function ProductDetailModal({
                   </>
                 ) : (
                   <div className="flex flex-col items-center justify-center text-text-secondary/40">
-                    {isEnvase ? (
+                    {isPackaging ? (
                       <Package className="h-12 w-12" aria-hidden="true" />
                     ) : (
                       <Sparkles className="h-12 w-12" aria-hidden="true" />
@@ -206,7 +207,7 @@ export function ProductDetailModal({
                   </div>
                 )}
 
-                {!isEnvase && item.aromaDescription.trim().length > 0 && (
+                {!isPackaging && item.aromaDescription.trim().length > 0 && (
                   <p className="mt-4 text-sm leading-relaxed text-text-secondary">
                     {item.aromaDescription.trim()}
                   </p>

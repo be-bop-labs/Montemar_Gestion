@@ -11,7 +11,7 @@
 ## 1. Problema de Negocio y Objetivo
 
 * **Situación actual (Dolor):** Montemar Parfums opera múltiples puntos de venta físicos gestionando sus 666+ referencias de esencias y envases en una hoja de Excel manual (`Inventario.xlsx`), sin control trazable de lo enviado desde Bodega a cada punto de venta ni del valor acumulado de esa mercancía. Para los clientes, comparten 5 PDFs separados y no optimizados (de hasta 50 MB), lentos de abrir en celular y difíciles de actualizar.
-* **Solución propuesta:** Una aplicación Web/PWA elegante, intuitiva y libre de subtexto innecesario que centraliza: (1) el inventario de Bodega y Puntos de Venta de las 4 líneas comerciales (`Esencias`, `Envases/Insumos`, `Perfumes Originales` y `Réplicas`) con carga masiva desde Excel; (2) la generación ágil de Facturas Internas (despachos) con trazabilidad `Borrador → Enviada → Recibida`, descarga en PDF y Excel, y control financiero exclusivo para administración; y (3) un Catálogo Digital Público compartible (sin carrito), con imágenes `800×800` WebP, Código QR descargable y PDF editorial seleccionable por sección.
+* **Solución propuesta:** Una aplicación Web/PWA elegante, intuitiva y libre de subtexto innecesario que centraliza: (1) el inventario de Bodega y Puntos de Venta de las 6 líneas comerciales (`Esencias`, `Envases`, `Perfumes Originales`, `Réplicas`, `Splash` y `Estuches`) con carga masiva desde Excel; (2) la generación ágil de Facturas Internas (despachos) con trazabilidad `Borrador → Enviada → Recibida`, descarga en PDF y Excel, y control financiero exclusivo para administración (`PRECIO BASE` + `PRECIO 1`); y (3) un Catálogo Digital Público compartible (sin carrito), con imágenes `800×800` WebP, Código QR descargable y PDF editorial seleccionable por sección.
 * **Métricas de éxito (KPIs):**
   * Armar, emitir y descargar una factura interna en PDF/Excel en **< 2 minutos**.
   * Reducir el peso del catálogo PDF descargable en **≥ 85%** (de ~50 MB a **< 5 MB**).
@@ -34,7 +34,7 @@
 
 ### Must Have (Imprescindibles para salir a Producción)
 * [ ] `M1` **Autenticación y RBAC estricto en BD:** Roles `admin`, `branch_manager` (aislado por `branchId`, cero datos monetarios) y acceso público sin login al catálogo.
-* [ ] `M2` **Inventario Maestro (4 líneas) + Bodega:** Registro individual, entradas de stock a Bodega y soporte de `Esencia` (`$/kg` con movimientos en `g` o `kg`), `Envase/Insumo` (`Und`), `Perfume Original` (`Und`) y `Réplica` (`Und`).
+* [ ] `M2` **Inventario Maestro (6 líneas) + Bodega:** Registro individual, entradas de stock a Bodega y soporte de `Esencia` (`$/kg` con movimientos en `g` o `kg`), `Envase` (`Und`), `Perfume Original` (`Und`), `Réplica` (`Und`), `Splash` (`Und`) y `Estuche` (`Und`), segregando `PRECIO BASE` (costo proveedor) y `PRECIO 1` (precio interno de despacho).
 * [ ] `M3` **Carga Masiva Inteligente desde Excel:** Compatible directo con el formato `Inventario.xlsx` (4 columnas) más plantilla extendida opcional (incluyendo género, capacidad `ml`, familia olfativa, descripción del aroma y notas de salida/corazón/fondo); normalización de espacios, vista previa de validación (altas/actualizaciones por `REF`) y resolución de `REF` duplicados (`LZ-579`, `LZ-303`, `LZ-565`).
 * [ ] `M4` **Puntos de Venta y Facturas Internas (Despachos):** CRUD de sucursales, generador ágil de factura interna con consecutivo automático (`FAC-0001`), estados `Borrador → Enviada → Recibida` (+ `Anulada` con reversión auditable) y registro rápido de salidas / conteo físico en cada PDV.
 * [ ] `M5` **Descargas Elegantes y Control de Valores:** Descarga de Factura Interna en **PDF** (con logo Montemar, totales USD y espacio de firmas) y **Excel (`.xlsx`)** sanitizado para Admin; comprobante de entrega **sin precios** para PDV; panel resumen de cantidades y valores USD enviados por sucursal y rango de fechas.
@@ -110,7 +110,7 @@
 
 ## 5. Reglas de Negocio Innegociables
 
-1. **RN-01 (Segregación Financiera Absoluta):** `PRECIO 1`, costos, subtotales y totales en USD existen únicamente en colecciones restringidas a `admin` (`inventory_costs`, `invoices`). Ninguna vista, consulta o exportación accesible por `branch_manager` o `public` puede recibir esos valores.
+1. **RN-01 (Segregación Financiera Absoluta):** `PRECIO BASE`, `PRECIO 1`, costos, subtotales y totales en USD existen únicamente en colecciones restringidas a `admin` (`inventory_costs`, `invoices`). Ninguna vista, consulta o exportación accesible por `branch_manager` o `public` puede recibir esos valores.
 2. **RN-02 (Precisión de Esencias y Dinero):** Las existencias y movimientos de `Esencia` se almacenan internamente en **gramos (`g`)** para precisión exacta; la UI permite capturar en `g` o `kg` (`1 kg = 1000 g`). El importe de línea se calcula como `round((gramos / 1000) * precio1UsdPorKg, 2)` y todo monto USD se redondea determinísticamente a 2 decimales.
 3. **RN-03 (No Negatividad de Stock):** Ninguna transición a `Enviada` ni salida de PDV puede dejar el stock resultante `< 0`.
 4. **RN-04 (Consecutivo Inmutable):** Cada factura interna emitida recibe un consecutivo único secuencial (`FAC-0001`, `FAC-0002`, ...) mediante transacción atómica; los consecutivos nunca se borran ni reutilizan tras una anulación.

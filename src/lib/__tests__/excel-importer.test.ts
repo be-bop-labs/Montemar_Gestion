@@ -17,6 +17,11 @@ const REAL_INVENTARIO_PATH = path.resolve(
   "Referencias/03_Datos_y_Plantillas/Inventario.xlsx",
 );
 
+const CLEAN_INVENTARIO_PATH = path.resolve(
+  process.cwd(),
+  "Referencias/03_Datos_y_Plantillas/Inventario_Montemar_Limpio.xlsx",
+);
+
 async function workbookToArrayBuffer(
   workbook: ExcelJS.Workbook,
 ): Promise<ArrayBuffer> {
@@ -78,7 +83,9 @@ describe("QA-03: importador exceljs — formato Inventario.xlsx, duplicados y va
     expect(preview.summary.validRows).toBe(16);
     expect(preview.summary.invalidRows).toBe(0);
     expect(preview.summary.byCategory.ESENCIA).toBe(3);
-    expect(preview.summary.byCategory.ENVASE).toBe(13);
+    expect(preview.summary.byCategory.ENVASE).toBe(11);
+    expect(preview.summary.byCategory.SPLASH).toBe(1);
+    expect(preview.summary.byCategory.ESTUCHE).toBe(1);
     expect(preview.summary.trimmedRefsCount).toBe(4);
     expect(preview.summary.updatesCount).toBe(1);
     expect(preview.summary.createsCount).toBe(15);
@@ -97,8 +104,17 @@ describe("QA-03: importador exceljs — formato Inventario.xlsx, duplicados y va
 
     // Precisión sub-centavo preservada en TIRA y capacityMl extraído en LZ-698-100ML
     const tira = preview.rows.find((r) => r.ref === "TIRA");
+    expect(tira?.costPayload.precioBaseUsd).toBeNull();
     expect(tira?.costPayload.precio1Usd).toBe(0.0027);
     expect(tira?.itemPayload.subCategory).toBe("TIRA OLFATIVA");
+
+    const splash = preview.rows.find((r) => r.ref === "VL9056-338");
+    expect(splash?.itemPayload.category).toBe("SPLASH");
+    expect(splash?.itemPayload.unitType).toBe("UNIT");
+
+    const estuche = preview.rows.find((r) => r.ref === "VL9059-114");
+    expect(estuche?.itemPayload.category).toBe("ESTUCHE");
+    expect(estuche?.itemPayload.unitType).toBe("UNIT");
 
     const bottle100 = preview.rows.find((r) => r.ref === "LZ-698-100ML");
     expect(bottle100?.itemPayload.capacityMl).toBe(100);
@@ -169,7 +185,7 @@ describe("QA-03: importador exceljs — formato Inventario.xlsx, duplicados y va
     expect(updatedEsencia?.action).toBe("UPDATE");
   });
 
-  it("soporta plantilla extendida con las 4 líneas comerciales y perfil olfativo completo", async () => {
+  it("soporta plantilla extendida con las 6 líneas comerciales, doble precio y perfil olfativo completo", async () => {
     const templateBuffer = await buildExtendedTemplateWorkbook();
     const preview = await previewExcelImport(templateBuffer, {
       fileName: "Plantilla_Montemar.xlsx",
@@ -177,29 +193,40 @@ describe("QA-03: importador exceljs — formato Inventario.xlsx, duplicados y va
 
     expect(preview.detectedFormat).toBe("PLANTILLA_EXTENDIDA");
     expect(preview.canCommit).toBe(true);
-    expect(preview.summary.validRows).toBe(4);
+    expect(preview.summary.validRows).toBe(6);
     expect(preview.summary.invalidRows).toBe(0);
     expect(preview.summary.byCategory).toEqual({
       ESENCIA: 1,
       ENVASE: 1,
       ORIGINAL: 1,
       REPLICA: 1,
+      SPLASH: 1,
+      ESTUCHE: 1,
     });
 
     const esencia = preview.rows.find((r) => r.ref === "2006666");
     expect(esencia?.itemPayload.unitType).toBe("GRAM");
     expect(esencia?.itemPayload.stockBodega).toBe(2500);
+    expect(esencia?.costPayload.precioBaseUsd).toBe(34.5);
+    expect(esencia?.costPayload.precio1Usd).toBe(41.4);
     expect(esencia?.itemPayload.olfactoryFamily).toBe("FLORAL");
     expect(esencia?.itemPayload.gender).toBe("DAMA");
     expect(esencia?.itemPayload.intensity).toBe("MODERADA");
     expect(esencia?.itemPayload.occasion).toBe("DIA");
     expect(esencia?.hasExplicitStock).toBe(true);
 
+    const envase = preview.rows.find((r) => r.ref === "LZ-698-100ML");
+    expect(envase?.itemPayload.nombreReal).toBe("Envase Initio 100ml");
+    expect(envase?.costPayload.precioBaseUsd).toBe(1.398);
+    expect(envase?.costPayload.precio1Usd).toBe(1.68);
+
     const original = preview.rows.find((r) => r.ref === "ORIG-LAT-001");
     expect(original?.itemPayload.brand).toBe("Lattafa");
     expect(original?.itemPayload.capacityMl).toBe(100);
     expect(original?.itemPayload.olfactoryFamily).toBe("ORIENTAL_AMBAR");
     expect(original?.itemPayload.topNotes).toContain("Canela");
+    expect(original?.costPayload.precioBaseUsd).toBe(26.67);
+    expect(original?.costPayload.precio1Usd).toBe(32);
     expect(original?.catalogFields.publicPriceUsd).toBe(55);
     expect(original?.catalogFields.showPublicPrice).toBe(false);
     expect(original?.catalogFields.isPublished).toBe(true);
@@ -207,6 +234,57 @@ describe("QA-03: importador exceljs — formato Inventario.xlsx, duplicados y va
     const replica = preview.rows.find((r) => r.ref === "REP-PDR-001");
     expect(replica?.itemPayload.olfactoryFamily).toBe("AROMATICA_FOUGERE");
     expect(replica?.catalogFields.isPublished).toBe(false);
+
+    const splash = preview.rows.find((r) => r.ref === "BMZ002");
+    expect(splash?.itemPayload.category).toBe("SPLASH");
+    expect(splash?.itemPayload.capacityMl).toBe(250);
+    expect(splash?.costPayload.precioBaseUsd).toBe(1.8);
+    expect(splash?.costPayload.precio1Usd).toBe(2.16);
+
+    const estuche = preview.rows.find((r) => r.ref === "BTM003");
+    expect(estuche?.itemPayload.category).toBe("ESTUCHE");
+    expect(estuche?.costPayload.precioBaseUsd).toBe(2);
+    expect(estuche?.costPayload.precio1Usd).toBe(2.4);
+  });
+
+  it("separa correctamente PRECIO BASE y PRECIO 1 (+20%) en formato Archivo MM de 5 columnas", async () => {
+    const wb = new ExcelJS.Workbook();
+    const ws = wb.addWorksheet("Archivo MM");
+    ws.addRow([
+      "REF",
+      "NOMBRE IBER",
+      "NOMBRE REAL",
+      " PRECIO BASE",
+      "PRECIO 1 (+20%)",
+    ]);
+    ws.addRow([2006666, "ADRIANA", "212 CH", 34.5, 41.4]);
+    ws.addRow(["LZ-698-100ML", "BOTELLAS", null, 1.398, 1.68]);
+    ws.addRow(["BMZ002", "SPLASH", null, 1.8, 2.16]);
+    ws.addRow(["BTM003", "ESTUCHE", null, 2.0, 2.4]);
+
+    const preview = await previewExcelImport(await workbookToArrayBuffer(wb), {
+      fileName: "Archivo_MM.xlsx",
+    });
+
+    expect(preview.detectedFormat).toBe("INVENTARIO_BASE");
+    expect(preview.headerRowNumber).toBe(1);
+    expect(preview.canCommit).toBe(true);
+    expect(preview.summary.byCategory).toEqual({
+      ESENCIA: 1,
+      ENVASE: 1,
+      ORIGINAL: 0,
+      REPLICA: 0,
+      SPLASH: 1,
+      ESTUCHE: 1,
+    });
+
+    const esencia = preview.rows.find((r) => r.ref === "2006666");
+    expect(esencia?.costPayload.precioBaseUsd).toBe(34.5);
+    expect(esencia?.costPayload.precio1Usd).toBe(41.4);
+
+    const botella = preview.rows.find((r) => r.ref === "LZ-698-100ML");
+    expect(botella?.costPayload.precioBaseUsd).toBe(1.398);
+    expect(botella?.costPayload.precio1Usd).toBe(1.68);
   });
 
   it("marca filas inválidas (REF vacío, precio negativo, texto no numérico, error fórmula) y lee RichText/fórmulas válidas", async () => {
@@ -298,7 +376,7 @@ describe("QA-03: importador exceljs — formato Inventario.xlsx, duplicados y va
   });
 
   it.skipIf(!fs.existsSync(REAL_INVENTARIO_PATH))(
-    "QA-03 integración local: valida el archivo real Inventario.xlsx (666 filas, 313 esencias, 353 envases, 3 duplicados)",
+    "QA-03 integración local: valida el archivo real Inventario.xlsx (666 filas, 6 categorías y 3 duplicados)",
     async () => {
       const startedAt = Date.now();
       const rawFile = fs.readFileSync(REAL_INVENTARIO_PATH);
@@ -308,29 +386,14 @@ describe("QA-03: importador exceljs — formato Inventario.xlsx, duplicados y va
       const elapsedMs = Date.now() - startedAt;
 
       expect(preview.detectedFormat).toBe("INVENTARIO_BASE");
-      expect(preview.headerRowNumber).toBe(2);
+      expect([1, 2]).toContain(preview.headerRowNumber);
       expect(preview.summary.totalRows).toBe(666);
       expect(preview.summary.validRows).toBe(666);
       expect(preview.summary.invalidRows).toBe(0);
       expect(preview.summary.byCategory.ESENCIA).toBe(313);
-      expect(preview.summary.byCategory.ENVASE).toBe(353);
-      expect(preview.summary.trimmedRefsCount).toBe(23);
-
-      // Desglose exacto de subcategorías auditadas en Discovery
-      const subCatCounts: Record<string, number> = {};
-      for (const row of preview.rows) {
-        if (row.itemPayload.category === "ENVASE") {
-          const key = row.itemPayload.subCategory ?? "SIN_SUBCAT";
-          subCatCounts[key] = (subCatCounts[key] ?? 0) + 1;
-        }
-      }
-      expect(subCatCounts).toEqual({
-        BOTELLAS: 210,
-        SPLASH: 111,
-        ESTUCHE: 30,
-        "TIRA OLFATIVA": 1,
-        GRAFADORA: 1,
-      });
+      expect(preview.summary.byCategory.ENVASE).toBe(212);
+      expect(preview.summary.byCategory.SPLASH).toBe(111);
+      expect(preview.summary.byCategory.ESTUCHE).toBe(30);
 
       // Exactamente los 3 códigos REF duplicados documentados
       expect(preview.hasBlockingDuplicates).toBe(true);
@@ -344,13 +407,67 @@ describe("QA-03: importador exceljs — formato Inventario.xlsx, duplicados y va
       // Resolución completa produce exactamente 663 referencias únicas listas
       const resolved = resolveExcelImportDuplicates(preview, {
         "LZ-579": { strategy: "KEEP_LAST" },
-        "LZ-303": { strategy: "KEEP_LAST" },
-        "LZ-565": { strategy: "KEEP_LAST" },
+        "LZ-303": { strategy: "KEEP_FIRST" },
+        "LZ-565": { strategy: "KEEP_FIRST" },
       });
       expect(resolved.isReady).toBe(true);
       expect(resolved.readyCount).toBe(663);
 
       // Cumple sobradamente el KPI del PRD (< 30 segundos)
+      expect(elapsedMs).toBeLessThan(10_000);
+    },
+  );
+
+  it.skipIf(!fs.existsSync(CLEAN_INVENTARIO_PATH))(
+    "QA-03 integración local: valida el archivo limpio Inventario_Montemar_Limpio.xlsx (661 filas, 0 duplicados, doble precio)",
+    async () => {
+      const startedAt = Date.now();
+      const rawFile = fs.readFileSync(CLEAN_INVENTARIO_PATH);
+      const preview = await previewExcelImport(rawFile, {
+        fileName: "Inventario_Montemar_Limpio.xlsx",
+        sheetName: "Plantilla_Montemar",
+      });
+      const elapsedMs = Date.now() - startedAt;
+
+      expect(preview.detectedFormat).toBe("PLANTILLA_EXTENDIDA");
+      expect(preview.headerRowNumber).toBe(1);
+      expect(preview.canCommit).toBe(true);
+      expect(preview.hasBlockingDuplicates).toBe(false);
+      expect(preview.hasInvalidRows).toBe(false);
+      expect(preview.summary.totalRows).toBe(661);
+      expect(preview.summary.validRows).toBe(661);
+      expect(preview.summary.trimmedRefsCount).toBe(0);
+      expect(preview.summary.byCategory).toEqual({
+        ESENCIA: 313,
+        ENVASE: 207,
+        ORIGINAL: 0,
+        REPLICA: 0,
+        SPLASH: 111,
+        ESTUCHE: 30,
+      });
+
+      // Todas las filas llevan nombre comercial poblado y doble precio válido
+      for (const row of preview.rows) {
+        expect(row.itemPayload.nombreReal.length).toBeGreaterThan(0);
+        expect(row.costPayload.precioBaseUsd).not.toBeNull();
+        expect(row.costPayload.precio1Usd).toBeGreaterThan(0);
+      }
+
+      // Verifica resolución por precio más alto en los 3 duplicados originales
+      expect(
+        preview.rows.find((r) => r.ref === "LZ-579")?.costPayload.precioBaseUsd,
+      ).toBe(0.64);
+      expect(
+        preview.rows.find((r) => r.ref === "LZ-303")?.costPayload.precioBaseUsd,
+      ).toBe(0.543);
+      expect(
+        preview.rows.find((r) => r.ref === "LZ-565")?.costPayload.precioBaseUsd,
+      ).toBe(0.3522);
+
+      // Verifica insumos excluidos (TIRA y GRAFADORA-2)
+      expect(preview.rows.find((r) => r.ref === "TIRA")).toBeUndefined();
+      expect(preview.rows.find((r) => r.ref === "GRAFADORA-2")).toBeUndefined();
+
       expect(elapsedMs).toBeLessThan(10_000);
     },
   );

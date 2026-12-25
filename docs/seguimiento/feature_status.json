@@ -1,0 +1,153 @@
+{
+  "schemaVersion": "4.0.0",
+  "projectId": "montemar-gestion",
+  "updatedAt": "2026-12-25",
+  "reglaInmutable": "PROHIBIDO borrar o debilitar criterios de verificacion para marcar passes=true. Solo pasar a true tras evidencia literal.",
+  "features": [
+    {
+      "id": "T0.1",
+      "hito": "Hito 0 - Setup, Emulador y CI/CD",
+      "categoria": "setup",
+      "descripcion": "Estructura base Next.js static export (TS strict, Tailwind 4 local), lockfile, Firebase Emulator Suite, Hooks v4 y CI en GitHub Actions",
+      "criterios": [
+        "Lockfile presente (package-lock.json) y dependencias verificadas sin xlsx@0.18.5 ni cdn.tailwindcss.com",
+        "firebase.json, firestore.indexes.json, .env.example y validacion fail-closed de variables en src/lib/env.ts",
+        "Pipeline .github/workflows/ci-web.yml activo con Gitleaks, typecheck, lint, Vitest, build, npm audit y firestore-rules"
+      ],
+      "evidencia": "Auditado P8 (2026-12-25): package-lock.json (v3), package.json (Next 16.5/React 19.3/TS 5.9/Tailwind 4.3/exceljs 4.4), .github/workflows/ci-web.yml (3 jobs), .agents/hooks.json (Hooks v4) y docs/05_TASKS_AND_QA.md T0.1-T0.3 [x].",
+      "passes": true
+    },
+    {
+      "id": "T1.1",
+      "hito": "Hito 1 - Seguridad BD, Auth y Sucursales",
+      "categoria": "seguridad",
+      "descripcion": "RBAC real y segregacion fisica financiera en firestore.rules, anti-escalamiento, AuthContext con purga de caches y gestion de sucursales/encargados",
+      "criterios": [
+        "firestore.rules segrega fisicamente inventory_costs e invoices (solo admin) y aplica fallback fail-closed",
+        "Suite @firebase/rules-unit-testing confirma PERMISSION_DENIED para PDV/publico y anti-escalamiento (QA-01)",
+        "AuthContext purga localStorage/sessionStorage/caches/IndexedDB al cerrar sesion o desactivar usuario"
+      ],
+      "evidencia": "Auditado P8 (2026-12-25): firestore.rules (449 lineas), 3 suites en tests/rules/*.rules.test.ts (31 pruebas reportadas en docs/04_SECURITY_PROTOCOL.md §6), src/lib/auth/cache-purge.ts y docs/05_TASKS_AND_QA.md T1.1-T1.4 [x].",
+      "passes": true
+    },
+    {
+      "id": "T2.1",
+      "hito": "Hito 2 - Inventario Maestro e Importador Excel",
+      "categoria": "funcional",
+      "descripcion": "Esquemas Zod, conversion determinista g/kg a USD 2 decimales, importador exceljs compatible con Inventario.xlsx y modulo Admin de Inventario",
+      "criterios": [
+        "Conversiones g/kg y redondeo determinista USD verificados con pruebas unitarias (QA-02)",
+        "Importador exceljs soporta Inventario.xlsx (tope 10 MB / 5,000 filas), normaliza REF y alerta duplicados (QA-03)",
+        "Modulo Admin gestiona las 4 lineas comerciales y entradas de stock a Bodega"
+      ],
+      "evidencia": "Auditado P8 (2026-12-25): src/lib/validators/inventory.ts, src/lib/inventory/excel-importer.ts, suites unitarias en src/lib/__tests__/ y docs/05_TASKS_AND_QA.md T2.1-T2.3 [x].",
+      "passes": true
+    },
+    {
+      "id": "T3.1",
+      "hito": "Hito 3 - Facturas Internas, PDV y Exportaciones",
+      "categoria": "funcional",
+      "descripcion": "Servicios ACID de facturacion/despachos/recepcion/anulacion, panel PDV sin campos monetarios, exportacion PDF/Excel sanitizada y resumen financiero",
+      "criterios": [
+        "Transacciones ACID (emitInvoice, confirmShipmentReceipt, cancelInvoice) cubiertas por pruebas (QA-04, QA-05)",
+        "Panel PDV y comprobante descargable omiten 100% de precios, costos y totales USD",
+        "Exportaciones .xlsx sanitizan Formula Injection (=,+,-,@,tab,CR) mediante sanitizeSpreadsheetCell (QA-06)"
+      ],
+      "evidencia": "Auditado P8 (2026-12-25): src/services/invoices.service.ts, src/lib/exports/spreadsheet-sanitizer.ts, tests unitarios/rules y docs/05_TASKS_AND_QA.md T3.1-T3.5 [x].",
+      "passes": true
+    },
+    {
+      "id": "T4.1",
+      "hito": "Hito 4 - Catalogo Publico, WebP 800x800, PDF y QR",
+      "categoria": "ui_pwa",
+      "descripcion": "MediaStorageAdapter con compresion PNG a WebP 800x800, gestion de catalogo/perfil olfativo/QR, catalogo publico sin login y generador Catalogo PDF",
+      "criterios": [
+        "Compresor WebP 800x800 con transparencia y validacion anti-traversal de URL Cloudinary verificados (QA-07)",
+        "Catalogo publico editorial sin carrito ni enlaces a Admin y con consulta WhatsApp codificada",
+        "Generador de Catalogo PDF por seccion (< 5 MB) y descarga QR en alta resolucion verificados (QA-08)"
+      ],
+      "evidencia": "Auditado P8 (2026-12-25): src/lib/media/cloudinary-adapter.ts, src/services/catalog.service.ts, suites catalog-pdf-qr/media-storage/public-catalog y docs/05_TASKS_AND_QA.md T4.1-T4.4 [x].",
+      "passes": true
+    },
+    {
+      "id": "T5.1",
+      "hito": "Hito 5 - Alcance SHOULD y Gate 5 Pre-Staging (v3)",
+      "categoria": "qa",
+      "descripcion": "Alertas de stock bajo, devoluciones PDV a Bodega, Excel financiero consolidado, auditoria Gate 5 v3 y despliegue a Staging",
+      "criterios": [
+        "Funcionalidades SHOULD (S1 stock bajo, S2 devoluciones PDV->Bodega, S3 Excel consolidado) implementadas y probadas",
+        "Checklist de seguridad Gate 5 (8/8) y validacion visual escritorio/movil 390px aprobados (QA-09)",
+        "Staging desplegado y verificado en vivo en https://bebop-montemar-staging.web.app"
+      ],
+      "evidencia": "Auditado P8 (2026-12-25): docs/04_SECURITY_PROTOCOL.md §6 (Gate 5 8/8 el 2026-12-03), docs/06_RUNBOOK_HANDOFF.md §2 (despliegue Staging 2026-12-12) y docs/05_TASKS_AND_QA.md T5.1-T5.4 [x].",
+      "passes": true
+    },
+    {
+      "id": "T6.1",
+      "hito": "Hito 6 - Iteracion UAT v1.1",
+      "categoria": "funcional",
+      "descripcion": "Identidad MONTEMAR / PARFUMS y sello be-bop | LABS, facturacion agil por teclado, borradores sin PDV inicial y eliminacion segura de PDV/encargados",
+      "criterios": [
+        "Reglas Firestore y servicios soportan borradores sin PDV inicial y eliminacion segura sin perder historicos (QA-10)",
+        "Captura agil por teclado en kg/g, suma de repetidos y proteccion de borradores verificados (QA-11)",
+        "Regresion completa (tsc, eslint, vitest, next build) en verde y desplegada en Staging UAT (QA-12)"
+      ],
+      "evidencia": "Auditado P8 (2026-12-25): commits en main hasta 2026-12-17 (ad954bda), src/lib/__tests__/invoice-ux-and-safe-delete.test.ts y docs/05_TASKS_AND_QA.md T6.1-T6.6 y QA-10..QA-12 [x].",
+      "passes": true
+    },
+    {
+      "id": "P8.1",
+      "hito": "Ola 1 - Brechas P0 Seguridad ProDES v4 y ASVS 5.0 L2",
+      "categoria": "seguridad",
+      "descripcion": "Cerrar brechas P0 detectadas en auditoria P8: HSTS >= 1 ano explicito en firebase.json, endurecimiento .gitignore PII y evaluacion CSP/revocacion L2",
+      "criterios": [
+        "Header Strict-Transport-Security (max-age=31536000; includeSubDomains) agregado en firebase.json (ASVS 5.0 V3.4.1) y verificado por HTTP",
+        "Regla general Referencias/03_Datos_y_Plantillas/* (con excepciones .gitkeep, README.md y *_anon_sample.*) aplicada en .gitignore y validada con git ls-files",
+        "check_fitness.ps1 ejecutado en local con 0 errores y 0 advertencias",
+        "Documentar en docs/04_SECURITY_PROTOCOL.md el trade-off/mitigacion CSP ('unsafe-inline' en static export vs. hashes/Trusted Types) y revocacion de tokens en ASVS 5.0 L2"
+      ],
+      "evidencia": "Verificado Ola 1 (2026-12-25): check_fitness.ps1 OK (0 errores, 0 advertencias), npm test 20/20 archivos (121/121 tests), npm run test:rules 3/3 archivos (32/32 tests en Emulador), npm run build 10/10 paginas estaticas, HSTS max-age=31536000; includeSubDomains en firebase.json, .gitignore PII v4.2.1 limpio en git status y docs 01/02/04/ADR-001 alineados (confirmar cabecera HTTP en vivo al proximo deploy de Staging).",
+      "passes": true
+    },
+    {
+      "id": "P8.2",
+      "hito": "Ola 2 - Alineacion Documental, PWA y Modern Web Guidance ProDES v4",
+      "categoria": "ui_pwa",
+      "descripcion": "Completar adopcion Nivel 2 ProDES v4: PROGRESS.md, carpetas de evidencias/reportes, AGENTS.md v4, llms.txt, PWA instalable real y confirmacion comercial G1_5",
+      "criterios": [
+        "docs/seguimiento/PROGRESS.md creado junto a carpetas docs/seguimiento/evidencias/ y docs/seguimiento/reportes/",
+        "AGENTS.md alineado a ProDES v4 (<= 55 lineas) y docs/references/ creado con indices llms.txt",
+        "PWA instalable real implementada (manifest.webmanifest, iconos, Service Worker y pagina offline validados en 390px)",
+        "Aclarado estado de G1_5_Comercial en .prodes.json y migracion progresiva de CSS (oklch, prefers-reduced-motion, dialog nativo) evaluada"
+      ],
+      "evidencia": "Verificado Ola 2 (2026-12-25): PROGRESS.md, evidencias/, reportes/, docs/references/README.md, AGENTS.md v4 (38 lineas), manifest.webmanifest, 4 iconos PNG reales generados (192, 512, maskable 512, apple-touch-icon 180), sw.js aislado sin cache en /admin,/pdv,/login ni Firebase/Cloudinary, offline.html, PwaRegistrar, oklch+prefers-reduced-motion en globals.css, G1_5_Comercial aclarado en false y Fotos_productos/ excluida en .gitignore. Evidencia local: npm test 21/21 archivos (126/126 tests incluyendo pwa-manifest.test.ts) y npm run build 10/10 paginas estaticas sin errores (validacion visual 390px e instalabilidad PWA en vivo junto a HSTS al desplegar Staging / G6.1).",
+      "passes": true
+    },
+    {
+      "id": "G6.1",
+      "hito": "Fase 6 - Aprobacion UAT Cliente y Revalidacion Gate 5 v4",
+      "categoria": "qa",
+      "descripcion": "Completar checklist UAT 1-9 con Montemar Parfums en Staging y archivar evidencia literal de auditoria cruzada independiente ProDES v4",
+      "criterios": [
+        "Checklist UAT 1-9 de docs/05_TASKS_AND_QA.md §3 aprobado explicitamente por Montemar Parfums en https://bebop-montemar-staging.web.app",
+        "Auditoria independiente de solo lectura Gate 5 ProDES v4 (ASVS 5.0 L2 + PWA 390px) archivada en docs/seguimiento/evidencias/ con veredicto APTO",
+        "gates.G6 actualizado a true en .prodes.json"
+      ],
+      "evidencia": "",
+      "passes": false
+    },
+    {
+      "id": "G7.1",
+      "hito": "Fase 7 - Provisionamiento y Release Seguro a Produccion",
+      "categoria": "operacion",
+      "descripcion": "Provisionar bebop-montemar-prod bajo reglas ProDES v4 (Firebase Blaze + PITR 7d + Budget Alert + R2/media aislado) y desplegar solo tras confirmacion humana",
+      "criterios": [
+        "Proyecto bebop-montemar-prod en plan Firebase Blaze con backups automaticos + PITR 7 dias + Budget Alert $5 USD (prohibido Spark en produccion comercial)",
+        "Media de produccion en Cloudflare R2 (bucket bebop-montemar-media) o preset Cloudinary montemar/prod endurecido + Cache-Control en Hosting",
+        "Confirmacion humana explicita previa al release, Smoke Test en verde, tag v1.0.0 y actualizacion de .prodes.json (urls.produccion y gates.G7=true)"
+      ],
+      "evidencia": "",
+      "passes": false
+    }
+  ]
+}

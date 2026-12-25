@@ -140,6 +140,7 @@ async function seedFixtureData() {
     // Colecciones financieras y auditoría interna (Solo Admin)
     await setDoc(doc(db, "inventory_costs", "item-1"), {
       ref: "LZ-100",
+      precioBaseUsd: 28.75,
       precio1Usd: 34.5,
       unitType: "GRAM",
       currency: "USD",
@@ -827,7 +828,44 @@ describe("QA-01 — Inventario operativo y fallback fail-closed", () => {
     );
     await assertFails(
       updateDoc(doc(adminDb, "inventory_items", "item-1"), {
+        precioBaseUsd: 20,
+      }),
+    );
+    await assertFails(
+      updateDoc(doc(adminDb, "inventory_items", "item-1"), {
         imageUrl: "https://example.com/bad.png",
+      }),
+    );
+
+    // Admin puede escribir precioBaseUsd válido o null en inventory_costs, nunca negativo
+    await assertSucceeds(
+      setDoc(doc(adminDb, "inventory_costs", "item-dual"), {
+        ref: "2006666",
+        precioBaseUsd: 34.5,
+        precio1Usd: 41.4,
+        unitType: "GRAM",
+        currency: "USD",
+        updatedByUid: "admin-1",
+      }),
+    );
+    await assertSucceeds(
+      setDoc(doc(adminDb, "inventory_costs", "item-null-base"), {
+        ref: "2006667",
+        precioBaseUsd: null,
+        precio1Usd: 41.4,
+        unitType: "GRAM",
+        currency: "USD",
+        updatedByUid: "admin-1",
+      }),
+    );
+    await assertFails(
+      setDoc(doc(adminDb, "inventory_costs", "item-neg-base"), {
+        ref: "2006668",
+        precioBaseUsd: -1,
+        precio1Usd: 41.4,
+        unitType: "GRAM",
+        currency: "USD",
+        updatedByUid: "admin-1",
       }),
     );
   });

@@ -169,6 +169,8 @@ describe("T4.3 — Secciones, filtros y ordenamiento del Catálogo Público", ()
       REPLICA: 1,
       ENVASE: 2,
       ESENCIA: 2,
+      SPLASH: 0,
+      ESTUCHE: 0,
     });
 
     expect(pickInitialPublicSection(catalogItems)).toBe("ORIGINAL");
@@ -263,6 +265,7 @@ describe("T4.3 — Enlaces de WhatsApp y ausencia de accesos Admin/Login en Cat�
     for (const file of files) {
       const content = readFileSync(path.join(publicDir, file), "utf8");
       expect(content).not.toMatch(/["']\/(admin|login|pdv)/);
+      expect(content).not.toContain("precioBaseUsd");
       expect(content).not.toContain("precio1Usd");
       expect(content).not.toContain("inventory_costs");
       expect(content).not.toContain("dangerouslySetInnerHTML");

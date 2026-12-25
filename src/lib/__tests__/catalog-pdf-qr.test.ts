@@ -355,6 +355,46 @@ describe("QA-08 — Catálogo PDF Editorial por Sección y Control de Peso < 5 M
       );
     }
 
+    for (let i = 1; i <= 2; i++) {
+      fullCatalog.push(
+        makeItem({
+          id: `spl-${i}`,
+          ref: `SPL-${String(i).padStart(3, "0")}`,
+          displayName: `Splash Editorial ${i}`,
+          brand: "Montemar",
+          category: "SPLASH",
+          gender: "DAMA",
+          capacityMl: 250,
+          olfactoryFamily: "FRUTAL",
+          imageUrl: `https://res.cloudinary.com/montemar-prod/image/upload/v1/spl-${i}.webp`,
+          sortOrder: i,
+        }),
+      );
+    }
+
+    for (let i = 1; i <= 2; i++) {
+      fullCatalog.push(
+        makeItem({
+          id: `est-${i}`,
+          ref: `EST-${String(i).padStart(3, "0")}`,
+          displayName: `Estuche Regalo ${i}`,
+          brand: "",
+          category: "ESTUCHE",
+          gender: null,
+          capacityMl: null,
+          olfactoryFamily: null,
+          aromaDescription: "",
+          topNotes: "",
+          heartNotes: "",
+          baseNotes: "",
+          intensity: null,
+          occasion: null,
+          imageUrl: `https://res.cloudinary.com/montemar-prod/image/upload/v1/est-${i}.webp`,
+          sortOrder: i,
+        }),
+      );
+    }
+
     // 313 esencias (escala real de Inventario.xlsx)
     for (let i = 1; i <= 313; i++) {
       fullCatalog.push(
@@ -395,7 +435,14 @@ describe("QA-08 — Catálogo PDF Editorial por Sección y Control de Peso < 5 M
     const result = await buildCatalogPdfDocument({
       items: fullCatalog,
       settings: baseSettings,
-      sections: ["ORIGINAL", "REPLICA", "ENVASE", "ESENCIA"],
+      sections: [
+        "ORIGINAL",
+        "REPLICA",
+        "SPLASH",
+        "ENVASE",
+        "ESTUCHE",
+        "ESENCIA",
+      ],
       generatedAt: new Date("2026-12-03T12:00:00Z"),
       logoDataUrl: null,
       imageLoader: mockLoader,
@@ -406,11 +453,13 @@ describe("QA-08 — Catálogo PDF Editorial por Sección y Control de Peso < 5 M
     expect(result.includedSections).toEqual([
       "ORIGINAL",
       "REPLICA",
+      "SPLASH",
       "ENVASE",
+      "ESTUCHE",
       "ESENCIA",
     ]);
-    expect(result.includedItemCount).toBe(353);
-    expect(result.embeddedImageCount).toBe(40);
+    expect(result.includedItemCount).toBe(357);
+    expect(result.embeddedImageCount).toBe(44);
     expect(result.skippedImageCount).toBe(0);
     // KPI crítico del PRD & QA-08: peso final estrictamente < 5 MB
     expect(result.sizeBytes).toBeGreaterThan(20_000);

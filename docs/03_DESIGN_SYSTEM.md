@@ -4,7 +4,7 @@
 * **Dirección Estética:** *Editorial de Lujo Montemar*
 * **Insumos base:** `Referencias/01_Marca_e_Identidad/` y `Referencias/02_Referencias_Visuales/` (`Ref_1.webp`, `Ref_2.webp`, `Ref_3.webp`)
 * **Modo de tema:** Claro Editorial Cálido (`#FAF9F6` / `#FFFFFF`) con encabezados, portadas y barra de marca en Verde Bosque Profundo (`#022611`) y acentos en Dorado Metálico (`#EAC559`).
-* **Última actualización:** 2026-12-02
+* **Última actualización:** 2026-12-25
 
 > Estas directrices son obligatorias para toda creación o edición de pantallas, componentes, modales, PDFs y vistas móviles.
 
@@ -109,3 +109,12 @@
 * **Objetivos táctiles:** mínimo `44×44px` en todos los botones, filtros y controles móviles.
 * **Grilla Catálogo:** `2` columnas en móvil (`390px`) para ver 4 perfumes de un vistazo con elegancia, `3` en tablet y `4` en escritorio (`1440px`).
 * **Tablas operativas:** En móvil se transforman en tarjetas compactas apiladas con acciones claras sin desbordamiento horizontal.
+
+---
+
+## 6. Estándares Modern Web Guidance 1.0 y PWA (ProDES v4)
+
+* **Color y viewport modernos:** `src/app/globals.css` mantiene tokens hex en `:root` con mejora progresiva en `oklch` dentro de `@supports (color: oklch(0% 0 0))`, declara `color-scheme: light` y usa `min-h-dvh` (con fallback `min-h-screen`) para evitar saltos por la barra móvil en `390 px`.
+* **Accesibilidad de movimiento:** `@media (prefers-reduced-motion: reduce)` desactiva transiciones, animaciones y *smooth scroll* para usuarios sensibles al movimiento.
+* **PWA instalable segura:** `public/manifest.webmanifest`, íconos PNG (`192×192`, `512×512`, `maskable`, `180×180` Apple), `public/offline.html` y `public/sw.js` registrado por `PwaRegistrar`. Por seguridad (`RN-01` / `ASVS 5.0 L2`), el Service Worker jamás cachea rutas privadas (`/admin`, `/pdv`, `/login`) ni respuestas de Firebase/Firestore.
+* **Evaluación progresiva de modales (`<dialog>` + `inert`):** Los modales actuales implementan `role="dialog"`, `aria-modal="true"` y cierre por `Escape` sin regresiones visuales en UAT; su migración a elemento nativo `<dialog>` con `inert` queda planificada para `v1.2` tras cerrar UAT.

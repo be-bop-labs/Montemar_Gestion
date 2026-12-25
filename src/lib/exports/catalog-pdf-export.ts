@@ -9,6 +9,7 @@ import {
   triggerBlobDownload,
 } from "@/lib/exports/pdf-brand-helpers";
 import { sanitizeExportFilename } from "@/lib/exports/spreadsheet-sanitizer";
+import { isPackagingCategory } from "@/lib/inventory/inventory-helpers";
 import { formatUsd } from "@/lib/inventory/units-and-money";
 import type { CatalogPublicItem, PublicBrandSettings } from "@/types/catalog";
 import {
@@ -888,8 +889,8 @@ function drawPhotoProductCard(
 
   textY += Math.max(1, nameLines.length) * 4.2 + 1.2;
 
-  // Perfil olfativo (solo en fragancias: ORIGINAL / REPLICA)
-  if (item.category !== "ENVASE") {
+  // Perfil olfativo (en fragancias: ORIGINAL / REPLICA / SPLASH)
+  if (!isPackagingCategory(item.category)) {
     const olfactoryBadges: string[] = [];
     if (item.olfactoryFamily) {
       olfactoryBadges.push(OLFACTORY_FAMILY_LABELS[item.olfactoryFamily]);

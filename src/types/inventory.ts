@@ -3,6 +3,8 @@ export const INVENTORY_CATEGORIES = [
   "ENVASE",
   "ORIGINAL",
   "REPLICA",
+  "SPLASH",
+  "ESTUCHE",
 ] as const;
 export type InventoryCategory = (typeof INVENTORY_CATEGORIES)[number];
 
@@ -46,9 +48,11 @@ export type BodegaMovementType = (typeof BODEGA_MOVEMENT_TYPES)[number];
 
 export const INVENTORY_CATEGORY_LABELS: Record<InventoryCategory, string> = {
   ESENCIA: "Esencia",
-  ENVASE: "Envase / Insumo",
+  ENVASE: "Envase",
   ORIGINAL: "Perfume Original",
   REPLICA: "Réplica",
+  SPLASH: "Splash",
+  ESTUCHE: "Estuche",
 };
 
 export const OLFACTORY_FAMILY_LABELS: Record<OlfactoryFamily, string> = {
@@ -86,6 +90,7 @@ export const FRAGRANCE_OCCASION_LABELS: Record<FragranceOccasion, string> = {
  * Campos prohibidos en colecciones operativas/públicas (espejo de firestore.rules).
  */
 export const FORBIDDEN_FINANCIAL_FIELDS = [
+  "precioBaseUsd",
   "precio1Usd",
   "precio1UsdPerKg",
   "precio1UsdPerUnit",
@@ -138,7 +143,9 @@ export interface InventoryItem extends InventoryItemPayload {
  */
 export interface InventoryCostPayload {
   ref: string;
-  /** Precio base interno USD (`$/kg` si `unitType === "GRAM"`, `$/Und` si `"UNIT"`). */
+  /** Costo base proveedor USD (`$/kg` si `unitType === "GRAM"`, `$/Und` si `"UNIT"`), opcional/nullable. */
+  precioBaseUsd: number | null;
+  /** Precio interno de despacho USD (`PRECIO 1 (+20%)`: `$/kg` si `GRAM`, `$/Und` si `UNIT`). */
   precio1Usd: number;
   unitType: UnitType;
   currency: "USD";

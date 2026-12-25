@@ -1,41 +1,34 @@
-# Montemar_Gestion — Constitución Operativa y Reglas del Agente
+# Montemar_Gestion — Mapa del Agente y Reglas Operativas (ProDES v4.2.1)
 
-Este documento rige toda creación, modificación o corrección en **Montemar_Gestion** (Cliente: **Montemar Parfums** | Arquetipo: **Golden Path A — Next.js Static PWA + Firebase Spark + Cloudinary Free**, ver [`ADR-001`](docs/adr/ADR-001-seleccion-stack.md)). Antes de escribir código o editar vistas, consulta el documento rector correspondiente bajo demanda:
+* **Espacio:** `be-bop_Labs` (Laboral) · **Escala:** `Completo` · **Cliente:** Montemar Parfums
+* **Arquetipo:** `A` (`A-Firebase-Hosting-Cloudinary`) · **Presupuesto:** `Banda1_PyME_1_15_USD` · **Seguridad:** `Sensible` (**OWASP ASVS 5.0 L2**) · **Agentes IA:** `false` · **Manifiesto:** [`.prodes.json`](.prodes.json)
 
-## 1. Documentos Rectores (Fuente Única de Verdad)
+## 1. Mapa de Documentos (Carga Selectiva — Lee SOLO tu capa)
 
-1. **[PRD y Reglas de Negocio](docs/01_PRD.md):** Alcance MoSCoW v1, roles (`admin`, `branch_manager`, `public`), historias y reglas `RN-01`–`RN-10`.
-2. **[Arquitectura y Entornos](docs/02_ARCHITECTURE.md) y [ADR-001](docs/adr/ADR-001-seleccion-stack.md):** Stack aprobado, colecciones segregadas en Firestore, transacciones ACID, `MediaStorageAdapter` (Cloudinary Free) y 3 entornos (`Local` / `Staging` / `Prod`).
-3. **[Sistema de Diseño UI](docs/03_DESIGN_SYSTEM.md):** Paleta oficial (`#022611` + `#EAC559`), estética *Editorial de Lujo Montemar*, jerarquía limpia y cero subtexto redundante.
-4. **[Protocolo de Seguridad](docs/04_SECURITY_PROTOCOL.md):** Matriz RBAC en `firestore.rules`, aislamiento financiero total, anti-escalamiento, preset endurecido de Cloudinary y controles OWASP ASVS.
-5. **[Backlog de Tareas y QA](docs/05_TASKS_AND_QA.md):** Tareas atómicas de 15–45 min (`T0.1`–`T5.4`), pruebas críticas `QA-01`–`QA-09` y checklist UAT.
-6. **[Runbook y Entrega](docs/06_RUNBOOK_HANDOFF.md):** Despliegue Firebase Hosting, variables de entorno, backups y manual de cliente.
+1. **[`docs/01_PRD.md`](docs/01_PRD.md):** Alcance MoSCoW, 6 líneas comerciales (`Esencias`, `Envases`, `Originales`, `Réplicas`, `Splash`, `Estuches`), roles y reglas `RN-01`–`RN-10`.
+2. **[`docs/02_ARCHITECTURE.md`](docs/02_ARCHITECTURE.md), [`docs/adr/`](docs/adr/) y [`docs/references/`](docs/references/):** Stack, segregación física Firestore, `MediaStorageAdapter`, Blaze+PITR obligatorio en Prod e índices `llms.txt`.
+3. **[`docs/03_DESIGN_SYSTEM.md`](docs/03_DESIGN_SYSTEM.md):** Paleta *Editorial de Lujo Montemar* (`#022611` + `#EAC559`, tokens `oklch` + fallback hex), cero subtexto redundante, Modern Web Guidance 1.0 y móvil `390 px`.
+4. **[`docs/04_SECURITY_PROTOCOL.md`](docs/04_SECURITY_PROTOCOL.md):** RBAC en `firestore.rules`, **ASVS 5.0 L2** (`HSTS >= 1 año`, CSP, aislamiento de `PRECIO BASE` y `PRECIO 1`), anti-escalamiento y Cloudinary endurecido.
+5. **[`docs/05_TASKS_AND_QA.md`](docs/05_TASKS_AND_QA.md):** Backlog de hitos (`T0.1`–`T6.6`), pruebas `QA-01`–`QA-12` y checklist UAT.
+6. **[`docs/seguimiento/PROGRESS.md`](docs/seguimiento/PROGRESS.md) y [`feature_status.json`](docs/seguimiento/feature_status.json):** Memoria viva entre sesiones, criterios inmutables (`passes`) y evidencias (`evidencias/`, `reportes/`).
+7. **[`docs/06_RUNBOOK_HANDOFF.md`](docs/06_RUNBOOK_HANDOFF.md):** Despliegue Staging/Producción, PITR 7d, Budget Alert `\$5` y manual operativo.
 
 ---
 
 ## 2. Reglas Operativas Innegociables
 
-* **Principio Spec-First:** Si cambia una regla de negocio, colección o permiso, actualiza primero el documento correspondiente en `docs/` antes o junto con el código.
-* **Control de Versiones:** Nunca desarrolles directamente sobre `main`. Usa ramas cortas (`feature/<id>-<slug>` o `fix/<slug>`) y commits semánticos (`feat:`, `fix:`, `docs:`, `test:`, `security:`).
-* **Aislamiento Financiero Estricto:** `PRECIO 1`, costos y totales USD viven únicamente en `inventory_costs` e `invoices` (solo `admin` en `firestore.rules`). Jamás expongas montos a `branch_manager` ni al catálogo público.
-* **Aislamiento de Entornos y Secretos:**
-  * Prohibido hardcodear credenciales, `CLOUDINARY_API_SECRET` o IDs de otros proyectos/clientes.
-  * Si faltan variables de entorno requeridas, la app debe fallar de forma segura — jamás usar credenciales de respaldo.
-  * Nunca ejecutar comandos CLI o despliegues contra **Producción** (`montemar-prod`) sin confirmación humana explícita.
-* **Seguridad de Dependencias (Anti-Slopsquatting):** Usar `exceljs` (prohibido instalar `xlsx@0.18.5`). Verifica existencia oficial, mantenimiento y licencia en npm antes de añadir paquetes.
-* **Integridad y Exportaciones:** Las esencias se almacenan internamente en gramos (`g`) con cálculo proporcional determinista a 2 decimales USD. Toda exportación `.xlsx` sanitiza fórmulas (`=`, `+`, `-`, `@`, `\t`, `\r`).
-* **Limpieza Visual:** Respeta estrictamente `docs/03_DESIGN_SYSTEM.md`. No agregues subtítulos ni píldoras decorativas innecesarias.
+* **Spec-First y cero suposiciones:** actualiza primero `docs/` si cambia una regla; marca dudas con `[NEEDS CLARIFICATION]`.
+* **Aislamiento total (`be-bop_Labs`):** jamás mezcles cuentas, repos (`be-bop-labs`), dominios ni secretos con `hilo_nativo` o `C_Rpo`. Cero datos reales (`03_Datos_y_Plantillas/*`) ni cotizaciones (`05_Cotizacion_y_Comercial/*`) en Git.
+* **Aislamiento financiero (`RN-01`):** `precioBaseUsd`, `precio1Usd`, costos y totales USD viven únicamente en `inventory_costs` e `invoices` (solo `admin` en `firestore.rules`). Nunca exponerlos a `branch_manager`, `public` ni caché offline del Service Worker.
+* **Git y Producción seguros:** trabaja en ramas cortas (`feature/<id>-<slug>`, `fix/<slug>`, `chore/<slug>`), nunca directo en `main`. **PROHIBIDO** desplegar a `bebop-montemar-prod` sin confirmación humana explícita.
+* **Dependencias e integridad:** usa `exceljs` con sanitización anti-fórmulas (`=`, `+`, `-`, `@`, `\t`, `\r`); prohibido `xlsx@0.18.5` y `cdn.tailwindcss.com`. Esencias siempre en gramos (`g`) con redondeo determinista USD.
+* **Pruebas y criterios honestos:** **PROHIBIDO** borrar, omitir (`.skip`) o debilitar pruebas ni criterios de `feature_status.json`. Tras 2 fallos seguidos → detente y reporta causa raíz.
 
 ---
 
-## 3. Control de Calidad Obligatorio Antes de Cerrar Cualquier Tarea
+## 3. Verificación Obligatoria Antes de Cerrar Cualquier Bloque
 
-Ninguna tarea se reporta como completada hasta verificar en local:
-
-1. **Pruebas críticas y reglas BD en verde:**
-   * Comando: `npm test` *(y `npm run test:rules` contra Firebase Emulator al tocar `firestore.rules`)*
-2. **Tipado y Linter sin errores:**
-   * Comando: `npx tsc --noEmit && npm run lint`
-3. **Compilación limpia (Build estático):**
-   * Comando: `npm run build`
-4. **Higiene documental:** Marcar como `[x]` las tareas cerradas en `docs/05_TASKS_AND_QA.md` y confirmar que `git status` no incluye archivos `.env`, temporales ni binarios no deseados.
+1. **Pruebas unitarias y reglas BD:** `npm test` *(y `npm run test:rules` al tocar `firestore.rules` o servicios críticos)*
+2. **Tipado, linter y build estático:** `npx next typegen && npm run typecheck && npm run lint && npm run build`
+3. **Integridad estructural ProDES v4 (0 tokens):** `powershell -NoProfile -ExecutionPolicy Bypass -File .agents\scripts\check_fitness.ps1`
+4. **Cierre limpio:** actualiza `docs/seguimiento/PROGRESS.md` y `docs/seguimiento/feature_status.json` (`passes: true` solo con evidencia literal) y confirma `git status` libre de `.env`, `.xlsx` o secretos.

@@ -21,6 +21,7 @@ import {
   pickInitialPublicSection,
   PUBLIC_CATALOG_SECTIONS,
 } from "@/lib/catalog/public-catalog-helpers";
+import { isPackagingCategory } from "@/lib/inventory/inventory-helpers";
 import { loadPublicCatalogBundle } from "@/services/catalog.service";
 import type { CatalogPublicItem, PublicBrandSettings } from "@/types/catalog";
 import {
@@ -98,9 +99,14 @@ export function PublicCatalogView() {
   }, []);
 
   const sectionCounts = useMemo(() => countPublishedBySection(items), [items]);
+  const isPackagingSection = isPackagingCategory(section);
   const envaseCapacities = useMemo(
-    () => listAvailableCapacitiesMl(items, "ENVASE"),
-    [items],
+    () =>
+      listAvailableCapacitiesMl(
+        items,
+        isPackagingSection ? section : "ENVASE",
+      ),
+    [isPackagingSection, items, section],
   );
 
   const filteredItems = useMemo(
@@ -117,13 +123,13 @@ export function PublicCatalogView() {
 
   const hasActiveFilters =
     search.trim().length > 0 ||
-    (section === "ENVASE"
+    (isPackagingSection
       ? capacityFilter !== "ALL"
       : genderFilter !== "ALL" || olfactoryFilter !== "ALL");
 
   function handleSelectSection(nextSection: InventoryCategory) {
     setSection(nextSection);
-    if (nextSection === "ENVASE") {
+    if (isPackagingCategory(nextSection)) {
       setGenderFilter("ALL");
       setOlfactoryFilter("ALL");
     } else {
@@ -194,8 +200,8 @@ export function PublicCatalogView() {
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               placeholder={
-                section === "ENVASE"
-                  ? "Buscar envase o capacidad"
+                isPackagingSection
+                  ? "Buscar referencia o capacidad"
                   : "Buscar por nombre, marca o notas"
               }
               aria-label="Buscar en el catálogo"
@@ -213,7 +219,7 @@ export function PublicCatalogView() {
             )}
           </div>
 
-          {section === "ENVASE" ? (
+          {isPackagingSection ? (
             <div className="flex flex-wrap items-center gap-1.5">
               <button
                 type="button"

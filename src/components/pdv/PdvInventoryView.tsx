@@ -47,6 +47,8 @@ const CATEGORY_SEGMENTS: ReadonlyArray<{
   { key: "ENVASE", label: "Envases" },
   { key: "ORIGINAL", label: "Originales" },
   { key: "REPLICA", label: "Réplicas" },
+  { key: "SPLASH", label: "Splash" },
+  { key: "ESTUCHE", label: "Estuches" },
 ];
 
 export function PdvInventoryView({

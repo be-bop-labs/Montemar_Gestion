@@ -89,6 +89,13 @@ export function ExcelImportModal({
     });
   }, [ignoreInvalidRows, preview, resolutions]);
 
+  const hasPrecioBasePreview = useMemo(
+    () =>
+      preview?.rows.some((row) => row.costPayload.precioBaseUsd !== null) ??
+      false,
+    [preview],
+  );
+
   const visiblePreviewRows = useMemo(() => {
     if (!preview) return [];
     const filtered = preview.rows.filter((row) => {
@@ -379,7 +386,7 @@ export function ExcelImportModal({
                   </span>
                   <span className="rounded-full border border-border-subtle bg-surface px-2.5 py-0.5 text-xs text-text-secondary">
                     {preview.detectedFormat === "INVENTARIO_BASE"
-                      ? "Formato base (4 col.)"
+                      ? "Formato base"
                       : "Plantilla extendida"}
                   </span>
                 </div>
@@ -454,6 +461,28 @@ export function ExcelImportModal({
                   </div>
                 </div>
               </div>
+
+              {(preview.summary.byCategory.SPLASH > 0 ||
+                preview.summary.byCategory.ESTUCHE > 0 ||
+                preview.summary.byCategory.ORIGINAL > 0 ||
+                preview.summary.byCategory.REPLICA > 0) && (
+                <div className="tabular-nums flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-text-secondary">
+                  {preview.summary.byCategory.SPLASH > 0 && (
+                    <span>Splash: {preview.summary.byCategory.SPLASH}</span>
+                  )}
+                  {preview.summary.byCategory.ESTUCHE > 0 && (
+                    <span>Estuches: {preview.summary.byCategory.ESTUCHE}</span>
+                  )}
+                  {preview.summary.byCategory.ORIGINAL > 0 && (
+                    <span>
+                      Originales: {preview.summary.byCategory.ORIGINAL}
+                    </span>
+                  )}
+                  {preview.summary.byCategory.REPLICA > 0 && (
+                    <span>Réplicas: {preview.summary.byCategory.REPLICA}</span>
+                  )}
+                </div>
+              )}
 
               {/* Bloque obligatorio de resolución de REF duplicados (RN-07) */}
               {preview.duplicates.length > 0 && (
@@ -673,6 +702,11 @@ export function ExcelImportModal({
                         <th className="px-3 py-2.5 font-medium">Producto</th>
                         <th className="px-3 py-2.5 font-medium">Línea</th>
                         <th className="px-3 py-2.5 font-medium">Acción</th>
+                        {hasPrecioBasePreview && (
+                          <th className="px-3 py-2.5 text-right font-medium">
+                            PRECIO BASE
+                          </th>
+                        )}
                         <th className="px-3 py-2.5 text-right font-medium">
                           PRECIO 1
                         </th>
@@ -708,6 +742,14 @@ export function ExcelImportModal({
                               </span>
                             )}
                           </td>
+                          {hasPrecioBasePreview && (
+                            <td className="tabular-nums px-3 py-2 text-right text-text-secondary">
+                              {formatUnitCostUsd(
+                                row.costPayload.precioBaseUsd,
+                                row.costPayload.unitType,
+                              )}
+                            </td>
+                          )}
                           <td className="tabular-nums px-3 py-2 text-right font-medium text-text-primary">
                             {formatUnitCostUsd(
                               row.costPayload.precio1Usd,

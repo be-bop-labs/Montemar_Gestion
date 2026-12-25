@@ -57,6 +57,7 @@ function makeMockRecord(
     cost: {
       itemId: id,
       ref,
+      precioBaseUsd: null,
       precio1Usd,
       unitType,
       currency: "USD",

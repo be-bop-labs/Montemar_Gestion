@@ -1,8 +1,8 @@
 # 02 — Arquitectura Técnica y Entornos: Montemar_Gestion
 
 * **Cliente:** Montemar Parfums
-* **Arquetipo elegido:** Golden Path A — Web/PWA Serverless (variante sin tarjeta: Firebase Spark + Cloudinary Free, documentado en [`ADR-001`](./adr/ADR-001-seleccion-stack.md))
-* **Última actualización:** 2026-12-02
+* **Arquetipo elegido:** Arquetipo A (`A-Firebase-Hosting-Cloudinary`, `Banda1_PyME_1_15_USD` — Staging en Firebase Spark + Cloudinary Free; Producción comercial obligatoria en Firebase Blaze + PITR 7d + R2/media aislado, ver [`ADR-001`](./adr/ADR-001-seleccion-stack.md) y [`06_RUNBOOK_HANDOFF.md`](./06_RUNBOOK_HANDOFF.md))
+* **Última actualización:** 2026-12-25
 
 ---
 
@@ -12,11 +12,11 @@
 | :--- | :--- | :--- | :--- |
 | **Frontend / PWA** | Next.js (App Router, `output: 'export'`) + React + Tailwind CSS | Next.js 16 / React 19 / TypeScript `strict: true` | Exportación estática ultrarrápida, PWA instalable, reutiliza expertise del equipo (`KataloG-v2`). |
 | **Validación y Documentos** | `zod` + `exceljs` + `jspdf` + `jspdf-autotable` + `qrcode` + Canvas API | Versiones estables verificadas en npm | Validación estricta, lectura/escritura `.xlsx` segura (sin `xlsx@0.18.5`), PDFs editoriales, QR y compresión `800×800` WebP en cliente. |
-| **Base de Datos y Reglas** | Cloud Firestore (Firebase Spark) | Reglas v2 + Transacciones ACID (`runTransaction`) | \$0/mes sin tarjeta, uso comercial permitido, cero pausas por inactividad, segregación financiera por colecciones. |
+| **Base de Datos y Reglas** | Cloud Firestore (Spark en Staging · **Blaze + PITR 7d en Producción**) | Reglas v2 + Transacciones ACID (`runTransaction`) | Staging a \$0/mes; Producción comercial obligatoriamente en Blaze con PITR 7 días + Budget Alert (`\$5 USD/mes`) según ProDES v4 (cero Spark en producción comercial). |
 | **Autenticación** | Firebase Authentication (Email/Password) | Hasta 50k MAU gratis | Gestión de sesiones seguras para `admin` y `branch_manager` sin servidor propio. |
-| **Almacenamiento Multimedia** | Cloudinary Free detrás de interfaz `MediaStorageAdapter` | WebP `800×800` transparente (`~50–90 KB`) | \$0/mes sin tarjeta con CDN global; evita almacenar Base64 en Firestore y permite migrar a Firebase Storage (Blaze) sin tocar la UI. |
+| **Almacenamiento Multimedia** | Cloudinary Free (Staging) → **Cloudflare R2** / Cloudinary endurecido (Prod) detrás de `MediaStorageAdapter` | WebP `800×800` transparente (`~50–90 KB`) | Evita almacenar Base64 en Firestore y permite operar en Producción con bucket aislado (`bebop-montemar-media`, \$0 egreso) sin tocar la UI. |
 | **Testing** | `Vitest` + `@firebase/rules-unit-testing` + Firebase Emulator Suite | Unit + Reglas BD + E2E Visual | Verifica cálculos `g/kg`, importador Excel, sanitización y denegación real en Firestore Rules. |
-| **Hosting / CI-CD** | Firebase Hosting (Spark) + GitHub Actions | Preview Channels en PR + Prod aislado | Uso comercial legítimo a \$0/mes (a diferencia de Vercel Hobby), despliegue automatizado. |
+| **Hosting / CI-CD** | Firebase Hosting + GitHub Actions | Cabeceras ASVS 5.0 (`HSTS >= 1 año`, CSP) + CI en PR | Uso comercial legítimo en Hosting CDN global con despliegue automatizado y aislado por entorno. |
 
 > **Decisiones Arquitectónicas (ADRs):** Consultar [`docs/adr/ADR-001-seleccion-stack.md`](./adr/ADR-001-seleccion-stack.md) para la matriz ponderada completa y mitigaciones.
 
@@ -55,11 +55,11 @@ Para garantizar **cero exposición financiera a nivel de base de datos** (reglas
 | Colección | ID de Documento | Campos Clave | Relaciones / Índices | Sensibilidad |
 | :--- | :--- | :--- | :--- | :--- |
 | `settings_public` | `brand` | `companyName`, `whatsappNumber`, `showPublicPricesGlobal`, `catalogBaseUrl`, `updatedAt` | Singleton | Pública |
-| `catalog_public` | `{itemId}` | `ref`, `displayName`, `brand`, `category` (`ORIGINAL`\|`REPLICA`\|`ENVASE`\|`ESENCIA`), `gender` (`DAMA`\|`CABALLERO`\|`UNISEX`\|`null`), `capacityMl`, `olfactoryFamily` (`AMADERADA`\|`ORIENTAL_AMBAR`\|`FLORAL`\|`CITRICA`\|`FRESCA_ACUATICA`\|`GOURMAND_DULCE`\|`FRUTAL`\|`ESPECIADA`\|`AROMATICA_FOUGERE`\|`CHIPRE`\|`null`), `aromaDescription`, `topNotes`, `heartNotes`, `baseNotes`, `intensity` (`SUAVE`\|`MODERADA`\|`INTENSA`\|`null`), `occasion` (`DIA`\|`NOCHE`\|`VERSATIL`\|`null`), `imageUrl`, `publicPriceUsd`, `showPublicPrice`, `isPublished`, `sortOrder`, `updatedAt` | Índice compuesto: `(isPublished, category, sortOrder)` (filtrado por `olfactoryFamily` y texto en cliente) | Pública (sin `PRECIO 1` ni stock) |
+| `catalog_public` | `{itemId}` | `ref`, `displayName`, `brand`, `category` (`ORIGINAL`\|`REPLICA`\|`ENVASE`\|`ESENCIA`\|`SPLASH`\|`ESTUCHE`), `gender` (`DAMA`\|`CABALLERO`\|`UNISEX`\|`null`), `capacityMl`, `olfactoryFamily` (`AMADERADA`\|`ORIENTAL_AMBAR`\|`FLORAL`\|`CITRICA`\|`FRESCA_ACUATICA`\|`GOURMAND_DULCE`\|`FRUTAL`\|`ESPECIADA`\|`AROMATICA_FOUGERE`\|`CHIPRE`\|`null`), `aromaDescription`, `topNotes`, `heartNotes`, `baseNotes`, `intensity` (`SUAVE`\|`MODERADA`\|`INTENSA`\|`null`), `occasion` (`DIA`\|`NOCHE`\|`VERSATIL`\|`null`), `imageUrl`, `publicPriceUsd`, `showPublicPrice`, `isPublished`, `sortOrder`, `updatedAt` | Índice compuesto: `(isPublished, category, sortOrder)` (filtrado por `olfactoryFamily` y texto en cliente) | Pública (sin `PRECIO BASE`, `PRECIO 1` ni stock) |
 | `users` | `{uid}` | `email`, `displayName`, `role` (`admin`\|`branch_manager`), `branchId` (`string`\|`null`, nulo solo si `active == false`), `active`, `createdAt` | `branchId` referencia `branches/{branchId}` | Privada (PII) |
 | `branches` | `{branchId}` | `name`, `code`, `address`, `phone`, `active`, `createdAt` | Índice en `(active, name)` | Operativa Interna |
 | `inventory_items` | `{itemId}` | `ref` (normalizado `trim`), `nombreIber`, `nombreReal`, `category`, `subCategory` (`BOTELLAS`\|`SPLASH`\|`ESTUCHE`\|...), `unitType` (`GRAM`\|`UNIT`), `stockBodega`, `minStockBodega`, `gender`, `capacityMl`, `olfactoryFamily`, `aromaDescription`, `topNotes`, `heartNotes`, `baseNotes`, `intensity`, `occasion`, `imageUrl`, `isPublished`, `active`, `updatedAt` | Índice único lógico por `ref` (docId determinista o campo `refNormalized` + índice) | Operativa Interna (**sin precios**) |
-| `inventory_costs` | `{itemId}` | `ref`, `precio1Usd` (`$/kg` o `$/Und`), `unitType`, `currency: 'USD'`, `updatedAt`, `updatedByUid` | 1:1 con `inventory_items/{itemId}` | **Financiera (Solo Admin)** |
+| `inventory_costs` | `{itemId}` | `ref`, `precioBaseUsd` (nullable, costo proveedor `$/kg` o `$/Und`), `precio1Usd` (precio despacho `$/kg` o `$/Und`), `unitType`, `currency: 'USD'`, `updatedAt`, `updatedByUid` | 1:1 con `inventory_items/{itemId}` | **Financiera (Solo Admin)** |
 | `bodega_movements` | `{movId}` | `itemId`, `ref`, `type` (`ENTRY`\|`DISPATCH`\|`ANULACION_IN`\|`RETURN_IN`\|`ADJUST`), `deltaQty`, `unitType`, `invoiceId`, `reason`, `createdByUid`, `createdAt` | Índice compuesto: `(itemId, createdAt desc)` | Operativa (Solo Admin) |
 | `invoices` | `{invoiceId}` | `consecutivo` (`FAC-0001`), `branchId`, `branchName`, `status` (`BORRADOR`\|`EMITIDA`\|`ANULADA`), `items[{itemId, ref, name, category, qty, inputUnit, unitType, unitPriceUsd, lineTotalUsd}]`, `totalUsd`, `notes`, `cancelReason`, `createdByUid`, `createdAt`, `sentAt`, `cancelledAt` | Índices: `(branchId, createdAt desc)`, `(status, createdAt desc)` | **Financiera (Solo Admin)** |
 | `branch_shipments` | `{invoiceId}` | `consecutivo`, `branchId`, `branchName`, `status` (`ENVIADA`\|`RECIBIDA`\|`ANULADA`), `items[{itemId, ref, name, category, qty, inputUnit, unitType}]`, `sentAt`, `receivedAt`, `receivedByUid`, `receivedNotes`, `cancelledAt` | 1:1 con `invoices/{invoiceId}` (creado al emitir). Índice: `(branchId, status, sentAt desc)` | Operativa por Sucursal (**cero dinero**) |
@@ -107,18 +107,19 @@ Todas las escrituras pasan por servicios TypeScript en `src/services/` validados
 | Entorno | Proyecto / URL / Destino | Base de Datos y Media | Variables de Entorno | Despliegue |
 | :--- | :--- | :--- | :--- | :--- |
 | **Local (Dev)** | `http://localhost:3000` | `Firebase Emulator Suite` (Auth `:9099`, Firestore `:8080`) + carpeta Cloudinary `montemar/dev/` | `.env.local` (ignorado en Git) | Manual local |
-| **Staging / Preview** | `montemar-staging.web.app` + Preview Channels en PR | Proyecto Firebase Spark `montemar-staging` + carpeta Cloudinary `montemar/staging/` | GitHub Secrets (`STAGING_*`) | Automático vía GitHub Actions en PR / rama `staging` |
-| **Producción** | `montemar-prod.web.app` (o dominio propio de Montemar Parfums) | Proyecto Firebase Spark aislado `montemar-prod` + carpeta Cloudinary `montemar/prod/` | GitHub Secrets (`PROD_*`) | Desde `main` con CI verde + aprobación humana explícita |
+| **Staging / Preview** | `https://bebop-montemar-staging.web.app` + Preview Channels en PR | Proyecto Firebase Spark `bebop-montemar-staging` (`us-east1`) + carpeta Cloudinary `montemar/staging/` | GitHub Secrets (`STAGING_*`) | Manual verificado / GitHub Actions en PR |
+| **Producción** | `bebop-montemar-prod.web.app` (o dominio propio de Montemar Parfums) | Proyecto Firebase **Blaze + PITR 7d + Budget Alert (\$5 USD)** `bebop-montemar-prod` + **Cloudflare R2** (`bebop-montemar-media`) o Cloudinary `montemar/prod/` | GitHub Secrets (`PROD_*`) | Desde `main` con CI verde + confirmación humana explícita |
 
-> **Portabilidad de Producción:** Staging puede operar bajo la cuenta Firebase/GitHub del desarrollador. Producción vivirá en un proyecto Firebase dedicado exclusivamente a Montemar Parfums (transferible a la cuenta Google del cliente sin modificar código).
+> **Aislamiento y Portabilidad (ProDES v4):** Todo recurso se provisiona de forma aislada bajo la cuenta bóveda de `be-bop Labs` (`be-bop-labs` / `bbp.bebop@gmail.com`) con prefijo `bebop-montemar-*`, transferible al cliente sin modificar código. **Prohibido operar Producción comercial sobre Firebase Spark sin Blaze + PITR.**
 
 ---
 
-## 6. Estimación de Costos Operativos para el Cliente
+## 6. Estimación de Costos Operativos para el Cliente (`Banda1_PyME_1_15_USD`)
 
-* **Nivel inicial y operación PYME (2–15 PDV, ~1,500 ítems, ~400 fotos WebP):** **\$0.00 USD/mes reales** (sin tarjeta de crédito requerida).
-  * **Firebase Spark:** Hosting (10 GB / 360 MB transferencia diaria), Auth (50k MAU), Firestore (1 GiB / 50k lecturas diarias / 20k escrituras diarias).
-  * **Cloudinary Free:** 25 créditos mensuales (~25 GB almacenamiento o transferencia combinada; 400 fotos `800×800` WebP ocupan **~26 MB** = <0.2% de cuota).
-  * **Dominio personalizado (opcional):** ~**\$12 USD/año** (`montemarparfums.com` o similar) conectado gratis a Firebase Hosting con SSL automático.
-* **Estrategia de backups:** Exportación JSON/Excel descargable desde el panel Admin con recordatorio mensual en el Runbook (`docs/06_RUNBOOK_HANDOFF.md`).
-* **Ruta de escalamiento sin reescritura:** Si el tráfico público supera las cuotas gratuitas de Spark en el futuro, activar Blaze (manteniendo alerta de presupuesto al 50%, 80% y 100% de \$15 USD/mes) o cambiar el adaptador `MediaStorageAdapter` a Firebase Cloud Storage / Cloudflare R2 sin tocar pantallas ni lógica de negocio.
+* **Staging (UAT):** **\$0.00 USD/mes** sobre Firebase Spark + Cloudinary Free (`bebop-montemar-staging`).
+* **Producción comercial (2–15 PDV, ~1,500 ítems, ~400 fotos WebP):** **~\$0.20–\$5.00 USD/mes** dentro de `Banda1_PyME_1_15_USD`.
+  * **Firebase Blaze + PITR 7 días:** conserva la capa gratuita mensual de Hosting, Auth (50k MAU) y Firestore (1 GiB / 50k lecturas diarias / 20k escrituras diarias), pagando únicamente almacenamiento de backups/PITR centavos al mes, blindado con **Budget Alert al 50 %, 80 % y 100 % de \$5 USD/mes**.
+  * **Almacenamiento Multimedia:** **Cloudflare R2** (`bebop-montemar-media`, 10 GB gratis y \$0 egreso; ajuste 2027 \$0.0185/GB-mes sobre excedente) o Cloudinary Free endurecido (`montemar/prod/`, ~26 MB para 400 fotos WebP) intercambiable detrás de `MediaStorageAdapter`.
+  * **Dominio personalizado (opcional):** ~**\$12 USD/año** conectado gratis con SSL automático y `HSTS >= 1 año`.
+* **Estrategia de backups:** **PITR 7 días + backups automáticos diarios** en `bebop-montemar-prod` (Blaze), complementados con exportaciones Excel sanitizadas desde el panel Admin.
+* **Telemetría:** Sin Sentry ni PostHog activos en v1 (cero riesgo de exponer PII o montos USD en terceros; cero escrituras BD por clic).

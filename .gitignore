@@ -1,5 +1,5 @@
 # ==============================================================================
-# .gitignore Estándar — Protocolo SDLC Pro
+# .gitignore Estándar — ProDES v4.2.1 (Montemar_Gestion)
 # ==============================================================================
 
 # Secretos y variables de entorno (NUNCA versionar)
@@ -8,10 +8,13 @@
 !.env.example
 *.pem
 *.key
+*.p12
+*.pfx
 *serviceAccount*.json
 *firebase-adminsdk*.json
 credentials.json
 secrets.yaml
+secrets.yml
 env_vars.yaml
 
 # Dependencias
@@ -36,6 +39,7 @@ out/
 next-env.d.ts
 .nuxt/
 .svelte-kit/
+.wrangler/
 coverage/
 *.tsbuildinfo
 
@@ -49,6 +53,8 @@ emulator-data/
 
 # Bases de datos locales y temporales
 *.db
+*.db-shm
+*.db-wal
 *.sqlite
 *.sqlite3
 *.bak
@@ -64,11 +70,30 @@ desktop.ini
 !.vscode/settings.json
 .idea/
 
-# Insumos pesados o datos financieros sensibles del cliente (permanecen solo en local)
-Referencias/03_Datos_y_Plantillas/*.pdf
-Referencias/03_Datos_y_Plantillas/*.xlsx
+# Datos reales de clientes y grabaciones en Referencias/ (Protección Habeas Data / PII — ProDES v4)
+Referencias/02_Referencias_Visuales/Fotos_productos/*
+!Referencias/02_Referencias_Visuales/Fotos_productos/.gitkeep
+!Referencias/02_Referencias_Visuales/Fotos_productos/README.md
+Referencias/03_Datos_y_Plantillas/*
+!Referencias/03_Datos_y_Plantillas/.gitkeep
+!Referencias/03_Datos_y_Plantillas/README.md
+!Referencias/03_Datos_y_Plantillas/*_anon_sample.*
+Referencias/04_Brief_y_Reuniones/*.mp3
+Referencias/04_Brief_y_Reuniones/*.mp4
+Referencias/04_Brief_y_Reuniones/*.m4a
+Referencias/04_Brief_y_Reuniones/*.wav
 
 # Accesos directos locales de Google Drive (evita filtrar email personal)
 *.gdoc
 *.gsheet
 *.gslides
+
+# Blindaje Comercial / Cotizaciones (NUNCA subir a Git)
+Referencias/05_Cotizacion_y_Comercial/*
+!Referencias/05_Cotizacion_y_Comercial/.gitkeep
+!Referencias/05_Cotizacion_y_Comercial/README.md
+tarifario-privado.json
+
+# Perfil local ProDES (no subir a Git)
+.prodes-local.json
+.bebop-local.json

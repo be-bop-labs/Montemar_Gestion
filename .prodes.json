@@ -1,0 +1,41 @@
+{
+  "protocol": "ProDES",
+  "version": "4.2.1",
+  "projectId": "montemar-gestion",
+  "nombreProyecto": "Montemar_Gestion",
+  "tipo": "Laboral",
+  "organizacion": "be-bop_Labs",
+  "escala": "Completo",
+  "arquetipo": "A",
+  "subArquetipo": "A-Firebase-Hosting-Cloudinary",
+  "bandaPresupuesto": "Banda1_PyME_1_15_USD",
+  "perfilDatos": "Sensible",
+  "asvsLevel": "L2",
+  "usaAgentesIA": false,
+  "clienteExterno": true,
+  "faseActual": "F6",
+  "gates": {
+    "G0": true,
+    "G1": true,
+    "G1_5_Comercial": false,
+    "G2": true,
+    "G5": true,
+    "G6": false,
+    "G7": false
+  },
+  "entornos": [
+    "Local",
+    "Staging",
+    "Produccion"
+  ],
+  "githubOwner": "be-bop-labs",
+  "dominioHub": "beboplabs.co",
+  "prefijoRecurso": "bebop",
+  "urls": {
+    "staging": "https://bebop-montemar-staging.web.app",
+    "produccion": "",
+    "api": ""
+  },
+  "createdAt": "2026-12-02",
+  "updatedAt": "2026-12-25"
+}

@@ -34,6 +34,7 @@ import {
   hasOlfactoryProfile,
   summarizeAdminCatalog,
 } from "@/lib/catalog/catalog-helpers";
+import { isPackagingCategory } from "@/lib/inventory/inventory-helpers";
 import {
   listAdminCatalogData,
   toggleCatalogItemPublished,
@@ -63,7 +64,9 @@ const CATEGORY_SEGMENTS: ReadonlyArray<{
   { key: "ALL", label: "Todos" },
   { key: "ORIGINAL", label: "Originales" },
   { key: "REPLICA", label: "Réplicas" },
+  { key: "SPLASH", label: "Splash" },
   { key: "ENVASE", label: "Envases" },
+  { key: "ESTUCHE", label: "Estuches" },
   { key: "ESENCIA", label: "Esencias" },
 ];
 
@@ -206,7 +209,9 @@ export default function AdminCatalogoPage() {
         publication: publicationFilter,
         media: mediaFilter,
         olfactoryFamily:
-          categoryFilter === "ENVASE" ? "ALL" : olfactoryFilter,
+          categoryFilter !== "ALL" && isPackagingCategory(categoryFilter)
+            ? "ALL"
+            : olfactoryFilter,
       }),
     [
       categoryFilter,
@@ -363,7 +368,7 @@ export default function AdminCatalogoPage() {
                 aria-selected={categoryFilter === seg.key}
                 onClick={() => {
                   setCategoryFilter(seg.key);
-                  if (seg.key === "ENVASE") {
+                  if (seg.key !== "ALL" && isPackagingCategory(seg.key)) {
                     setOlfactoryFilter("ALL");
                   }
                   setPage(1);
@@ -444,7 +449,8 @@ export default function AdminCatalogoPage() {
               <option value="WITHOUT_IMAGE">Sin foto</option>
             </select>
 
-            {categoryFilter !== "ENVASE" && (
+            {(categoryFilter === "ALL" ||
+              !isPackagingCategory(categoryFilter)) && (
               <select
                 aria-label="Filtrar por familia olfativa"
                 value={olfactoryFilter}
@@ -552,7 +558,7 @@ export default function AdminCatalogoPage() {
                     const { item, catalog } = record;
                     const metaLine = getRecordMetaLine(record);
                     const hasProfile =
-                      item.category !== "ENVASE" &&
+                      !isPackagingCategory(item.category) &&
                       hasOlfactoryProfile(catalog ?? item);
                     const isBusy = busyId === item.id;
 
