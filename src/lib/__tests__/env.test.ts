@@ -67,7 +67,14 @@ describe("parseClientEnv (fail-closed)", () => {
     );
   });
 
-  it("impide habilitar el emulador de Firebase en entorno production", () => {
+  it("impide habilitar el emulador de Firebase en entorno staging y production", () => {
+    const stagingWithEmulator: RawEnvInput = {
+      ...VALID_LOCAL_ENV,
+      NEXT_PUBLIC_APP_ENV: "staging",
+      NEXT_PUBLIC_USE_FIREBASE_EMULATOR: "true",
+      NEXT_PUBLIC_CATALOG_BASE_URL: "https://bebop-montemar-staging.web.app",
+    };
+
     const prodWithEmulator: RawEnvInput = {
       ...VALID_LOCAL_ENV,
       NEXT_PUBLIC_APP_ENV: "production",
@@ -75,6 +82,9 @@ describe("parseClientEnv (fail-closed)", () => {
       NEXT_PUBLIC_CATALOG_BASE_URL: "https://montemarparfums.com",
     };
 
+    expect(() => parseClientEnv(stagingWithEmulator)).toThrow(
+      EnvConfigurationError,
+    );
     expect(() => parseClientEnv(prodWithEmulator)).toThrow(
       EnvConfigurationError,
     );

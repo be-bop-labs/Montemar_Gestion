@@ -3,9 +3,9 @@
 //   - NUNCA cachea rutas internas (/admin, /pdv, /login) ni llamadas a Firebase/Firestore/Auth.
 //   - Solo precachea /offline.html, manifiesto y activos estáticos públicos inmutables.
 
-const SHELL_CACHE = "montemar-shell-v1";
-const PRECACHE_URLS = [
-  "/offline.html",
+const SHELL_CACHE = "montemar-shell-v2";
+const OFFLINE_CACHE_KEY = "/offline.html";
+const PRECACHE_STATIC_URLS = [
   "/manifest.webmanifest",
   "/brand/logotipo.png",
   "/icons/icon-192.png",
@@ -15,12 +15,44 @@ const PRECACHE_URLS = [
 const BLOCKED_PATH_PREFIXES = ["/admin", "/pdv", "/login"];
 const STATIC_ASSET_PREFIXES = ["/_next/static/", "/brand/", "/icons/"];
 
+/**
+ * Firebase Hosting con `cleanUrls: true` redirige `/offline.html` -> `/offline` (301).
+ * Al precachear reconstruimos un Response 200 no redirigido para evitar errores de
+ * navegación offline en Chrome/Safari ("redirected response used for redirect: manual").
+ */
+async function precacheOfflineFallback(cache) {
+  try {
+    const response = await fetch(OFFLINE_CACHE_KEY, {
+      cache: "no-store",
+      redirect: "follow",
+    });
+    if (!response || !response.ok) {
+      return;
+    }
+    const body = await response.arrayBuffer();
+    const cleanResponse = new Response(body, {
+      status: 200,
+      statusText: "OK",
+      headers: {
+        "Content-Type":
+          response.headers.get("Content-Type") || "text/html; charset=utf-8",
+      },
+    });
+    await cache.put(OFFLINE_CACHE_KEY, cleanResponse);
+  } catch {
+    // Si falla el precache durante install, el catch de navigate devolverá 503 seguro.
+  }
+}
+
 self.addEventListener("install", (event) => {
   event.waitUntil(
     caches
       .open(SHELL_CACHE)
       .then((cache) =>
-        Promise.allSettled(PRECACHE_URLS.map((url) => cache.add(url))),
+        Promise.allSettled([
+          precacheOfflineFallback(cache),
+          ...PRECACHE_STATIC_URLS.map((url) => cache.add(url)),
+        ]),
       )
       .then(() => self.skipWaiting()),
   );

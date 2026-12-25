@@ -59,14 +59,22 @@ export default function LoginPage() {
   return (
     <main className="flex min-h-screen items-center justify-center bg-canvas px-4 py-10">
       <section className="w-full max-w-[400px] overflow-hidden rounded-xl border border-border-subtle bg-surface">
-        <div className="flex items-center justify-center bg-brand-primary px-8 py-7">
+        <div className="flex items-center justify-center gap-3 bg-brand-primary px-8 py-7">
           <Image
-            src="/brand/logo-nombre.png"
-            alt="Montemar Parfums"
-            width={220}
-            height={72}
+            src="/brand/logotipo.png"
+            alt=""
+            width={48}
+            height={48}
             priority
-            className="h-auto max-h-14 w-auto object-contain"
+            className="h-11 w-auto shrink-0 object-contain"
+          />
+          <Image
+            src="/brand/montemar-parfums-vertical.png"
+            alt="Montemar Parfums"
+            width={180}
+            height={48}
+            priority
+            className="h-11 w-auto object-contain"
           />
         </div>
 

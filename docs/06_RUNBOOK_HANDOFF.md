@@ -53,9 +53,10 @@
    * **Use filename / Unique filename:** `false` / `true` (nombres aleatorios no predecibles)
 
 ### 2.3 Variables de Entorno de Staging y Despliegue
-1. Configurar las variables de compilación para Staging (`NEXT_PUBLIC_APP_ENV=staging`, `NEXT_PUBLIC_USE_FIREBASE_EMULATOR=false`, `NEXT_PUBLIC_FIREBASE_*` de `bebop-montemar-staging`, `NEXT_PUBLIC_CLOUDINARY_*`, `NEXT_PUBLIC_CATALOG_BASE_URL=https://bebop-montemar-staging.web.app`).
+1. Configurar las variables de compilación para Staging (`NEXT_PUBLIC_APP_ENV=staging`, `NEXT_PUBLIC_USE_FIREBASE_EMULATOR=false`, `NEXT_PUBLIC_FIREBASE_*` reales de `bebop-montemar-staging`, `NEXT_PUBLIC_CLOUDINARY_*`, `NEXT_PUBLIC_CATALOG_BASE_URL=https://bebop-montemar-staging.web.app`). **Importante:** nunca compilar `out/` para Staging con un `.env.local` configurado en modo emulador (`NEXT_PUBLIC_USE_FIREBASE_EMULATOR=true` o `demo-montemar-local`).
 2. Ejecutar verificación completa y desplegar reglas, índices y hosting contra `bebop-montemar-staging`:
    ```powershell
+   .\.agents\scripts\check_fitness.ps1
    npx next typegen
    npx tsc --noEmit
    npm run lint
@@ -64,7 +65,7 @@
    npm run build
    firebase deploy --project bebop-montemar-staging --only firestore:rules,firestore:indexes,hosting
    ```
-3. Verificar cabeceras HTTP en vivo contra `https://bebop-montemar-staging.web.app` (`X-Content-Type-Options: nosniff`, `X-Frame-Options: DENY`, `Referrer-Policy`, `Permissions-Policy`, `Content-Security-Policy` con `https://res.cloudinary.com` en `img-src` y `connect-src`).
+3. Verificar cabeceras HTTP en vivo contra `https://bebop-montemar-staging.web.app` (`Strict-Transport-Security: max-age=31536000; includeSubDomains`, `X-Content-Type-Options: nosniff`, `X-Frame-Options: DENY`, `Referrer-Policy`, `Permissions-Policy`, `Content-Security-Policy` con `https://res.cloudinary.com` en `img-src` y `connect-src`, y `Cache-Control: no-cache, no-store` en `/sw.js`).
 4. Opcional: descomentar el job `firebase-preview` en `.github/workflows/ci-web.yml` tras añadir `FIREBASE_SERVICE_ACCOUNT_STAGING` (Service Account de `bebop-montemar-staging`) en GitHub Secrets de `be-bop-labs/Montemar_Gestion`.
 
 ---
@@ -102,8 +103,8 @@
 
 ## 5. Smoke Test Post-Despliegue
 
-* [ ] **Catálogo Público (`/`):** Carga en < 3s en móvil sin errores de consola/red, muestra 4 secciones, ficha olfativa, WhatsApp, descarga de Catálogo PDF y **cero** enlaces de login/admin.
-* [ ] **Cabeceras de seguridad:** Confirmadas en respuesta HTTP de `/` (`CSP`, `X-Frame-Options: DENY`, `X-Content-Type-Options: nosniff`).
+* [ ] **Catálogo Público (`/`):** Carga en < 3s en móvil (`390 px`) sin errores de consola/red, muestra las 6 secciones (`Originales`, `Réplicas`, `Splash`, `Envases`, `Estuches`, `Esencias`), ficha olfativa, WhatsApp, descarga de Catálogo PDF y **cero** enlaces de login/admin ni precios internos (`precioBaseUsd`/`precio1Usd`).
+* [ ] **Cabeceras de seguridad y PWA:** Confirmadas en respuesta HTTP de `/` (`Strict-Transport-Security >= 1 año`, `CSP`, `X-Frame-Options: DENY`, `X-Content-Type-Options: nosniff`), `/manifest.webmanifest` (`application/manifest+json`) y `/sw.js` (`no-cache, no-store`).
 * [ ] **Acceso Admin (`/login` → `/admin`):** Inicio de sesión exitoso, consulta de Resumen financiero, alertas de Bodega, inventario y generación de Código QR.
 * [ ] **Aislamiento PDV (`/login` → `/pdv`):** Inicio de sesión con cuenta de encargado de prueba confirmando visibilidad exclusiva de su sucursal, recepción de envíos, alertas de stock bajo, devoluciones a Bodega y **cero** datos monetarios en pantalla o red.
 * [ ] **Cierre de sesión:** Limpieza inmediata de sesión y cachés locales (`localStorage`/`sessionStorage`/`IndexedDB`).
@@ -113,7 +114,7 @@
 ## 6. Manual Rápido de Operación Diaria (Montemar Parfums)
 
 ### Administrador Central (`/login` → `/admin`)
-1. **Inventario (`/admin/inventario`):** Importar `Inventario.xlsx` (con vista previa y resolución de duplicados), crear/editar referencias de las 4 líneas, registrar entradas a Bodega y configurar el umbral de stock mínimo (`g`/`kg` en esencias, `Und` en resto). Usar el filtro rápido `Alertas` para revisar reposiciones.
+1. **Inventario (`/admin/inventario`):** Importar `Inventario_Montemar_Limpio.xlsx` o `Inventario.xlsx` (con vista previa, doble precio `PRECIO BASE` + `PRECIO 1` y resolución de duplicados), crear/editar referencias de las 6 líneas (`Esencia`, `Envase`, `Original`, `Réplica`, `Splash`, `Estuche`), registrar entradas a Bodega y configurar el umbral de stock mínimo (`g`/`kg` en esencias, `Und` en resto). Usar el filtro rápido `Alertas` para revisar reposiciones.
 2. **Facturación y Devoluciones (`/admin/facturas`):** Capturar referencias ágilmente por teclado (`kg`/`g` en esencias, `Und` en resto), crear referencias o ingresar stock sin salir de la factura, guardar borradores (incluso sin PDV inicial), emitir despachos con consecutivo `FAC-XXXX` (descuenta Bodega automáticamente), descargar Factura Interna en **PDF** o **Excel** sanitizado, anular con motivo auditable y confirmar/registrar devoluciones en la pestaña **Devoluciones**.
 3. **Resumen Financiero (`/admin`):** Filtrar por período, Punto de Venta y estado para ver acumulados USD y cantidades; pulsar **Exportar Excel** para descargar el consolidado multi-hoja (`.xlsx`).
 4. **Puntos de Venta (`/admin/sucursales`):** Administrar tarjetas integradas de Puntos de Venta y sus encargados asignados, reasignar o eliminar de forma segura (validando saldo cero y cero envíos en tránsito).

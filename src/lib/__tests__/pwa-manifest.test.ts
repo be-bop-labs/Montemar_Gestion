@@ -85,6 +85,7 @@ describe("Ola 2 ProDES v4 — PWA instalable, Service Worker seguro y Modern Web
 
     const sw = readFileSync(swPath, "utf8");
     expect(sw).toContain('"/offline.html"');
+    expect(sw).toContain("precacheOfflineFallback");
     expect(sw).toContain('"/admin"');
     expect(sw).toContain('"/pdv"');
     expect(sw).toContain('"/login"');
