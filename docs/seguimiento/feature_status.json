@@ -106,7 +106,7 @@
         "check_fitness.ps1 ejecutado en local con 0 errores y 0 advertencias",
         "Documentar en docs/04_SECURITY_PROTOCOL.md el trade-off/mitigacion CSP ('unsafe-inline' en static export vs. hashes/Trusted Types) y revocacion de tokens en ASVS 5.0 L2"
       ],
-      "evidencia": "Verificado Ola 1 (2026-12-25): check_fitness.ps1 OK (0 errores, 0 advertencias), npm test 20/20 archivos (121/121 tests), npm run test:rules 3/3 archivos (32/32 tests en Emulador), npm run build 10/10 paginas estaticas, HSTS max-age=31536000; includeSubDomains en firebase.json, .gitignore PII v4.2.1 limpio en git status y docs 01/02/04/ADR-001 alineados (confirmar cabecera HTTP en vivo al proximo deploy de Staging).",
+      "evidencia": "Verificado Ola 1 + Staging live (2026-12-25): check_fitness.ps1 OK (0 errores, 0 advertencias), npm test 21/21 archivos (126/126), npm run test:rules 3/3 archivos (32/32 en Emulador), npm run build 10/10 paginas estaticas, .gitignore PII v4.2.1 limpio en git status, docs 01/02/04/06/ADR-001 alineados y Strict-Transport-Security (max-age=31556926; includeSubDomains; preload) confirmado en vivo en https://bebop-montemar-staging.web.app (docs/seguimiento/evidencias/2026-12-25-verificacion-staging-prodes-v4.md).",
       "passes": true
     },
     {
@@ -120,7 +120,7 @@
         "PWA instalable real implementada (manifest.webmanifest, iconos, Service Worker y pagina offline validados en 390px)",
         "Aclarado estado de G1_5_Comercial en .prodes.json y migracion progresiva de CSS (oklch, prefers-reduced-motion, dialog nativo) evaluada"
       ],
-      "evidencia": "Verificado Ola 2 (2026-12-25): PROGRESS.md, evidencias/, reportes/, docs/references/README.md, AGENTS.md v4 (38 lineas), manifest.webmanifest, 4 iconos PNG reales generados (192, 512, maskable 512, apple-touch-icon 180), sw.js aislado sin cache en /admin,/pdv,/login ni Firebase/Cloudinary, offline.html, PwaRegistrar, oklch+prefers-reduced-motion en globals.css, G1_5_Comercial aclarado en false y Fotos_productos/ excluida en .gitignore. Evidencia local: npm test 21/21 archivos (126/126 tests incluyendo pwa-manifest.test.ts) y npm run build 10/10 paginas estaticas sin errores (validacion visual 390px e instalabilidad PWA en vivo junto a HSTS al desplegar Staging / G6.1).",
+      "evidencia": "Verificado Ola 2 + Staging live (2026-12-25): PROGRESS.md, evidencias/, reportes/, docs/references/README.md, AGENTS.md v4 (38 lineas), manifest.webmanifest (200 application/manifest+json), 4 iconos PNG reales (200 image/png), sw.js montemar-shell-v2 (200 no-cache/no-store, sin cache en /admin,/pdv,/login ni Firebase/Cloudinary y precache limpio para cleanUrls), offline.html (200 en 390px sin overflow), login 390px con lockup horizontal sin recorte, oklch+prefers-reduced-motion en globals.css, G1_5_Comercial aclarado en false y Fotos_productos/ excluida en .gitignore. Evidencia archivada en docs/seguimiento/evidencias/2026-12-25-verificacion-staging-prodes-v4.md.",
       "passes": true
     },
     {
