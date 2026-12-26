@@ -9,6 +9,9 @@ import {
   MAX_EXCEL_ROWS,
   previewExcelImport,
   resolveExcelImportDuplicates,
+  resolveFragranceIntensity,
+  resolveFragranceOccasion,
+  resolveOlfactoryFamily,
 } from "@/lib/inventory/excel-importer";
 import { FORBIDDEN_FINANCIAL_FIELDS } from "@/types/inventory";
 
@@ -285,6 +288,47 @@ describe("QA-03: importador exceljs — formato Inventario.xlsx, duplicados y va
     const botella = preview.rows.find((r) => r.ref === "LZ-698-100ML");
     expect(botella?.costPayload.precioBaseUsd).toBe(1.398);
     expect(botella?.costPayload.precio1Usd).toBe(1.68);
+  });
+
+  it("normaliza subfamilias olfativas, intensidades y ocasiones compuestas de perfumería rechazando valores inválidos", () => {
+    // Subfamilias compuestas reales de perfumería
+    expect(resolveOlfactoryFamily("Floral Almizclado")).toBe("FLORAL");
+    expect(resolveOlfactoryFamily("Floral Frutal")).toBe("FLORAL");
+    expect(resolveOlfactoryFamily("Almizcle Floral Amaderado")).toBe("FLORAL");
+    expect(resolveOlfactoryFamily("Aromático Frutal")).toBe("AROMATICA_FOUGERE");
+    expect(resolveOlfactoryFamily("Aromático Fougère")).toBe("AROMATICA_FOUGERE");
+    expect(resolveOlfactoryFamily("Amaderado Floral Almizclado")).toBe("AMADERADA");
+    expect(resolveOlfactoryFamily("Cuero")).toBe("AMADERADA");
+    expect(resolveOlfactoryFamily("Oriental Floral")).toBe("ORIENTAL_AMBAR");
+    expect(resolveOlfactoryFamily("Oriental Vainilla")).toBe("ORIENTAL_AMBAR");
+    expect(resolveOlfactoryFamily("Floral Frutal Gourmand")).toBe("GOURMAND_DULCE");
+    expect(resolveOlfactoryFamily("Floral Dulce")).toBe("GOURMAND_DULCE");
+    expect(resolveOlfactoryFamily("Aromático Acuático")).toBe("FRESCA_ACUATICA");
+    expect(resolveOlfactoryFamily("Amaderado Ozónico")).toBe("FRESCA_ACUATICA");
+    expect(resolveOlfactoryFamily("Aromático Frutal Fresco")).toBe("FRESCA_ACUATICA");
+    expect(resolveOlfactoryFamily("Cítrico Amaderado")).toBe("CITRICA");
+    expect(resolveOlfactoryFamily("Frutal Amaderado")).toBe("FRUTAL");
+    expect(resolveOlfactoryFamily("Chipre Frutal")).toBe("CHIPRE");
+    expect(resolveOlfactoryFamily("Desconocida XYZ")).toBeNull();
+
+    // Intensidades con rangos
+    expect(resolveFragranceIntensity("Baja-Media")).toBe("SUAVE");
+    expect(resolveFragranceIntensity("Media")).toBe("MODERADA");
+    expect(resolveFragranceIntensity("Media-Alta")).toBe("INTENSA");
+    expect(resolveFragranceIntensity("Muy Alta")).toBe("INTENSA");
+    expect(resolveFragranceIntensity("Ultrafuerte")).toBeNull();
+
+    // Ocasiones compuestas con barra / contexto
+    expect(resolveFragranceOccasion("Día / Oficina")).toBe("DIA");
+    expect(resolveFragranceOccasion("Día / Casual")).toBe("DIA");
+    expect(resolveFragranceOccasion("Diario / Casual")).toBe("DIA");
+    expect(resolveFragranceOccasion("Día / Versátil")).toBe("VERSATIL");
+    expect(resolveFragranceOccasion("Día y Noche / Fiesta")).toBe("VERSATIL");
+    expect(resolveFragranceOccasion("Diario / Noche")).toBe("VERSATIL");
+    expect(resolveFragranceOccasion("Hogar / Ambiente")).toBe("VERSATIL");
+    expect(resolveFragranceOccasion("Noche / Citas")).toBe("NOCHE");
+    expect(resolveFragranceOccasion("Tarde / Citas")).toBe("NOCHE");
+    expect(resolveFragranceOccasion("Marte / Neptuno")).toBeNull();
   });
 
   it("marca filas inválidas (REF vacío, precio negativo, texto no numérico, error fórmula) y lee RichText/fórmulas válidas", async () => {

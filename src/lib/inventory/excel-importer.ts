@@ -260,17 +260,22 @@ const GENDER_ALIASES: Record<string, ProductGender> = {
 const OLFACTORY_FAMILY_ALIASES: Record<string, OlfactoryFamily> = {
   AMADERADA: "AMADERADA",
   AMADERADO: "AMADERADA",
+  CUERO: "AMADERADA",
   ORIENTAL_AMBAR: "ORIENTAL_AMBAR",
   "ORIENTAL AMBAR": "ORIENTAL_AMBAR",
   ORIENTAL: "ORIENTAL_AMBAR",
   AMBAR: "ORIENTAL_AMBAR",
+  AMBARADA: "ORIENTAL_AMBAR",
+  AMBARADO: "ORIENTAL_AMBAR",
   FLORAL: "FLORAL",
   CITRICA: "CITRICA",
   CITRICO: "CITRICA",
   FRESCA_ACUATICA: "FRESCA_ACUATICA",
   "FRESCA ACUATICA": "FRESCA_ACUATICA",
   FRESCA: "FRESCA_ACUATICA",
+  FRESCO: "FRESCA_ACUATICA",
   ACUATICA: "FRESCA_ACUATICA",
+  ACUATICO: "FRESCA_ACUATICA",
   GOURMAND_DULCE: "GOURMAND_DULCE",
   "GOURMAND DULCE": "GOURMAND_DULCE",
   GOURMAND: "GOURMAND_DULCE",
@@ -280,6 +285,33 @@ const OLFACTORY_FAMILY_ALIASES: Record<string, OlfactoryFamily> = {
   ESPECIADO: "ESPECIADA",
   AROMATICA_FOUGERE: "AROMATICA_FOUGERE",
   "AROMATICA FOUGERE": "AROMATICA_FOUGERE",
+  "AROMATICO FOUGERE": "AROMATICA_FOUGERE",
+  AROMATICA: "AROMATICA_FOUGERE",
+  AROMATICO: "AROMATICA_FOUGERE",
+  FOUGERE: "AROMATICA_FOUGERE",
+  CHIPRE: "CHIPRE",
+};
+
+const OLFACTORY_PRIMARY_WORD_MAP: Record<string, OlfactoryFamily> = {
+  ORIENTAL: "ORIENTAL_AMBAR",
+  AMBAR: "ORIENTAL_AMBAR",
+  AMBARADO: "ORIENTAL_AMBAR",
+  AMBARADA: "ORIENTAL_AMBAR",
+  FLORAL: "FLORAL",
+  FLORES: "FLORAL",
+  AMADERADO: "AMADERADA",
+  AMADERADA: "AMADERADA",
+  MADERA: "AMADERADA",
+  CUERO: "AMADERADA",
+  CITRICO: "CITRICA",
+  CITRICA: "CITRICA",
+  CITRICOS: "CITRICA",
+  FRUTAL: "FRUTAL",
+  FRUTAS: "FRUTAL",
+  ESPECIADO: "ESPECIADA",
+  ESPECIADA: "ESPECIADA",
+  ESPECIAS: "ESPECIADA",
+  AROMATICO: "AROMATICA_FOUGERE",
   AROMATICA: "AROMATICA_FOUGERE",
   FOUGERE: "AROMATICA_FOUGERE",
   CHIPRE: "CHIPRE",
@@ -288,23 +320,156 @@ const OLFACTORY_FAMILY_ALIASES: Record<string, OlfactoryFamily> = {
 const INTENSITY_ALIASES: Record<string, FragranceIntensity> = {
   SUAVE: "SUAVE",
   BAJA: "SUAVE",
+  "BAJA MEDIA": "SUAVE",
+  "SUAVE MODERADA": "SUAVE",
   LIGERA: "SUAVE",
   MODERADA: "MODERADA",
   MEDIA: "MODERADA",
+  "MEDIA ALTA": "INTENSA",
+  "MODERADA ALTA": "INTENSA",
   INTENSA: "INTENSA",
+  "MUY INTENSA": "INTENSA",
   ALTA: "INTENSA",
+  "MUY ALTA": "INTENSA",
   FUERTE: "INTENSA",
+  EXTREMA: "INTENSA",
 };
 
 const OCCASION_ALIASES: Record<string, FragranceOccasion> = {
   DIA: "DIA",
   DIURNA: "DIA",
+  DIURNO: "DIA",
+  DIARIO: "DIA",
   NOCHE: "NOCHE",
   NOCTURNA: "NOCHE",
+  NOCTURNO: "NOCHE",
   VERSATIL: "VERSATIL",
   "TODO USO": "VERSATIL",
   "DIA NOCHE": "VERSATIL",
+  "DIA Y NOCHE": "VERSATIL",
 };
+
+/**
+ * Resuelve familias olfativas simples o compuestas de perfumería
+ * (ej. "Floral Almizclado", "Floral Frutal Gourmand", "Aromático Acuático", "Cuero")
+ * hacia los 10 filtros canónicos del catálogo público sin aceptar texto arbitrario.
+ */
+export function resolveOlfactoryFamily(raw: string): OlfactoryFamily | null {
+  const token = normalizeToken(raw);
+  if (token.length === 0) return null;
+
+  const direct =
+    OLFACTORY_FAMILY_ALIASES[token] ??
+    OLFACTORY_FAMILY_ALIASES[token.replace(/\s+/g, "_")];
+  if (direct) return direct;
+
+  const words = token.split(" ");
+
+  if (words.some((w) => w === "GOURMAND" || w === "DULCE")) {
+    return "GOURMAND_DULCE";
+  }
+
+  if (
+    words.some(
+      (w) =>
+        w === "ACUATICO" ||
+        w === "ACUATICA" ||
+        w === "OZONICO" ||
+        w === "OZONICA" ||
+        w === "MARINO" ||
+        w === "MARINA" ||
+        w === "FRESCO" ||
+        w === "FRESCA",
+    )
+  ) {
+    return "FRESCA_ACUATICA";
+  }
+
+  for (const word of words) {
+    const primary = OLFACTORY_PRIMARY_WORD_MAP[word];
+    if (primary) return primary;
+  }
+
+  return null;
+}
+
+/**
+ * Resuelve intensidades simples o rangos de perfumería
+ * (ej. "Baja-Media", "Media-Alta", "Muy Alta") a Suave / Moderada / Intensa.
+ */
+export function resolveFragranceIntensity(
+  raw: string,
+): FragranceIntensity | null {
+  const token = normalizeToken(raw);
+  if (token.length === 0) return null;
+  return INTENSITY_ALIASES[token] ?? null;
+}
+
+/**
+ * Resuelve ocasiones simples o descriptivas compuestas
+ * (ej. "Día / Oficina", "Noche / Citas", "Día y Noche / Fiesta", "Hogar / Ambiente")
+ * hacia los 3 filtros canónicos del catálogo (DIA, NOCHE, VERSATIL).
+ */
+export function resolveFragranceOccasion(
+  raw: string,
+): FragranceOccasion | null {
+  const token = normalizeToken(raw);
+  if (token.length === 0) return null;
+
+  const direct = OCCASION_ALIASES[token];
+  if (direct) return direct;
+
+  const words = new Set(token.split(" "));
+
+  const hasDay =
+    words.has("DIA") ||
+    words.has("DIURNA") ||
+    words.has("DIURNO") ||
+    words.has("DIARIO") ||
+    words.has("MANANA");
+  const hasNight =
+    words.has("NOCHE") || words.has("NOCTURNA") || words.has("NOCTURNO");
+  const hasVersatile =
+    words.has("VERSATIL") ||
+    words.has("TODO") ||
+    words.has("HOGAR") ||
+    words.has("AMBIENTE");
+
+  if (hasVersatile || (hasDay && hasNight)) {
+    return "VERSATIL";
+  }
+  if (hasNight) {
+    return "NOCHE";
+  }
+  if (hasDay) {
+    return "DIA";
+  }
+
+  if (
+    words.has("CITAS") ||
+    words.has("CITA") ||
+    words.has("FIESTA") ||
+    words.has("SALIDAS") ||
+    words.has("EVENTOS") ||
+    words.has("FORMAL") ||
+    words.has("ESPECIALES")
+  ) {
+    return "NOCHE";
+  }
+  if (
+    words.has("OFICINA") ||
+    words.has("CASUAL") ||
+    words.has("SPORT") ||
+    words.has("VERANO") ||
+    words.has("INFANTIL") ||
+    words.has("TARDE") ||
+    words.has("CALIDO")
+  ) {
+    return "DIA";
+  }
+
+  return null;
+}
 
 type ExtractedCell =
   | { kind: "empty" }
@@ -896,10 +1061,7 @@ export async function previewExcelImport(
     if (familyCell.kind === "error") {
       rowErrors.push(`FAMILIA OLFATIVA: ${familyCell.message}`);
     } else if (familyCell.kind !== "empty") {
-      const token = normalizeToken(cellToTrimmedString(familyCell));
-      const mapped =
-        OLFACTORY_FAMILY_ALIASES[token] ??
-        OLFACTORY_FAMILY_ALIASES[token.replace(/\s+/g, "_")];
+      const mapped = resolveOlfactoryFamily(cellToTrimmedString(familyCell));
       if (!mapped) {
         rowErrors.push(
           `FAMILIA OLFATIVA no reconocida ('${cellToTrimmedString(familyCell)}').`,
@@ -932,7 +1094,9 @@ export async function previewExcelImport(
     if (intensityCell.kind === "error") {
       rowErrors.push(`INTENSIDAD: ${intensityCell.message}`);
     } else if (intensityCell.kind !== "empty") {
-      const mapped = INTENSITY_ALIASES[normalizeToken(cellToTrimmedString(intensityCell))];
+      const mapped = resolveFragranceIntensity(
+        cellToTrimmedString(intensityCell),
+      );
       if (!mapped) {
         rowErrors.push(
           `INTENSIDAD inválida ('${cellToTrimmedString(intensityCell)}').`,
@@ -947,7 +1111,9 @@ export async function previewExcelImport(
     if (occasionCell.kind === "error") {
       rowErrors.push(`OCASIÓN: ${occasionCell.message}`);
     } else if (occasionCell.kind !== "empty") {
-      const mapped = OCCASION_ALIASES[normalizeToken(cellToTrimmedString(occasionCell))];
+      const mapped = resolveFragranceOccasion(
+        cellToTrimmedString(occasionCell),
+      );
       if (!mapped) {
         rowErrors.push(
           `OCASIÓN inválida ('${cellToTrimmedString(occasionCell)}').`,
